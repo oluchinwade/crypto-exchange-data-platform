@@ -13,13 +13,19 @@ DBT_DIR = ROOT / "dbt"
 
 
 def warehouse_path() -> Path:
-    """The DuckDB file for the current target (dev by default)."""
+    """The DuckDB file for the current target (dev by default).
+
+    Matches the Makefile and dbt/profiles.yml: dev is exchange.duckdb, any other target
+    is <target>.duckdb, so code run outside make (pytest in CI) finds the built file.
+    """
     env = os.environ.get("DUCKDB_PATH")
     if env:
         p = Path(env)
         return p if p.is_absolute() else (DBT_DIR / p).resolve()
-    return ROOT / "warehouse" / "exchange.duckdb"
+    t = target()
+    name = "exchange" if t == "dev" else t
+    return ROOT / "warehouse" / f"{name}.duckdb"
 
 
 def target() -> str:
-    return os.environ.get("DBT_TARGET", "dev")
+    return os.environ.get("DBT_TARGET") or "dev"
