@@ -1,0 +1,397 @@
+# Data dictionary: one definition per column name, used by every model that has the column.
+#
+# Every column in every dbt model must be listed here with a PII class and a sensitivity:
+#   pii:          direct (identifies a person on its own), indirect (identifies a person
+#                 when combined with other data), none
+#   sensitivity:  high, medium, low
+# scripts/build_dbt_properties.py writes these into each model's YAML, and CI fails if a
+# model has a column that is not classified here.
+
+# ---------------------------------------------------------------- personal data
+first_name: {pii: direct, sensitivity: high, description: Customer first name. Raw and restricted layers only.}
+last_name: {pii: direct, sensitivity: high, description: Customer last name. Raw and restricted layers only.}
+email: {pii: direct, sensitivity: high, description: Customer email address. Raw and restricted layers only.}
+phone: {pii: direct, sensitivity: high, description: Customer phone number. Raw and restricted layers only.}
+date_of_birth: {pii: direct, sensitivity: high, description: Customer date of birth. Raw and restricted layers only.}
+address_line_1: {pii: direct, sensitivity: high, description: First line of the customer's address.}
+city: {pii: indirect, sensitivity: medium, description: City of the customer's address.}
+postcode: {pii: indirect, sensitivity: high, description: Postcode of the customer's address.}
+national_id: {pii: direct, sensitivity: high, description: National identity number (placeholder in this project).}
+customer_key: {pii: indirect, sensitivity: low, description: Pseudonymised customer identifier (salted SHA-256 of customer_id). Joins work; it cannot be reversed without the salt.}
+email_key: {pii: indirect, sensitivity: low, description: Pseudonymised email (salted SHA-256 of the lower-cased email). Used to match CRM contacts.}
+anonymous_id: {pii: indirect, sensitivity: low, description: Device-level id from the product event stream.}
+age_band_at_signup: {pii: indirect, sensitivity: low, description: Age band at sign-up. Used instead of date of birth.}
+region: {pii: none, sensitivity: low, description: Customer region (UK, EU or US). Drives row access.}
+destination_address: {pii: indirect, sensitivity: medium, description: Withdrawal destination (wallet address or masked bank account).}
+external_reference: {pii: indirect, sensitivity: medium, description: Bank or blockchain reference for a deposit.}
+merchant_reference: {pii: indirect, sensitivity: medium, description: Exchange's deposit reference as recorded by the payment partner.}
+reference: {pii: indirect, sensitivity: medium, description: Deposit or settlement reference used for matching.}
+reviewed_by: {pii: indirect, sensitivity: medium, description: Compliance analyst who reviewed the check.}
+
+# ---------------------------------------------------------------- regulated
+risk_rating: {pii: none, sensitivity: high, description: AML risk rating from the PEP and sanctions screen (low, medium, high).}
+kyc_risk_rating: {pii: none, sensitivity: high, description: Customer's current AML risk rating.}
+kyc_identity_status: {pii: none, sensitivity: high, description: Outcome of the customer's identity check.}
+check_id: {pii: none, sensitivity: medium, description: KYC check id.}
+check_type: {pii: none, sensitivity: medium, description: identity or pep_sanctions.}
+provider: {pii: none, sensitivity: low, description: KYC vendor.}
+result_reason: {pii: none, sensitivity: high, description: Why a KYC check did not pass.}
+
+# ---------------------------------------------------------------- identifiers
+account_id: {pii: none, sensitivity: medium, description: Trading account id.}
+deposit_id: {pii: none, sensitivity: low, description: Deposit id.}
+withdrawal_id: {pii: none, sensitivity: low, description: Withdrawal id.}
+order_id: {pii: none, sensitivity: low, description: Order id.}
+trade_id: {pii: none, sensitivity: low, description: Trade id.}
+fee_id: {pii: none, sensitivity: low, description: Fee id.}
+source_id: {pii: none, sensitivity: low, description: Id of the trade or withdrawal the fee was charged on.}
+event_id: {pii: none, sensitivity: low, description: Product event id, unique per event.}
+settlement_id: {pii: none, sensitivity: low, description: Partner settlement id.}
+partner_reference: {pii: none, sensitivity: low, description: Payment partner's own reference.}
+crm_contact_id: {pii: none, sensitivity: low, description: CRM contact id.}
+owner_id: {pii: none, sensitivity: low, description: CRM owner (sales rep) id.}
+fee_tier_version_key: {pii: none, sensitivity: low, description: Surrogate key of a fee tier version.}
+
+# ---------------------------------------------------------------- money
+amount: {pii: none, sensitivity: medium, description: Amount in the transaction currency. Exact decimal, never a float.}
+amount_gbp: {pii: none, sensitivity: medium, description: Amount converted to GBP at the time of the transaction.}
+quantity: {pii: none, sensitivity: medium, description: Quantity of the base asset.}
+filled_quantity: {pii: none, sensitivity: medium, description: Quantity filled so far.}
+price: {pii: none, sensitivity: low, description: Execution price in the quote currency.}
+limit_price: {pii: none, sensitivity: low, description: Limit price of a limit order. Null for market orders.}
+quote_amount: {pii: none, sensitivity: medium, description: Trade value in the quote currency.}
+quote_amount_gbp: {pii: none, sensitivity: medium, description: Trade value in GBP at execution.}
+fee_amount: {pii: none, sensitivity: medium, description: Fee in the quote currency. Zero if the fee was reversed.}
+fee_amount_gbp: {pii: none, sensitivity: medium, description: Fee in GBP.}
+total_balance: {pii: none, sensitivity: medium, description: Available plus locked balance.}
+total_balance_gbp: {pii: none, sensitivity: medium, description: Total balance in GBP at the extract cut-off.}
+gross_amount: {pii: none, sensitivity: medium, description: Settled amount before the partner's fee.}
+net_amount: {pii: none, sensitivity: medium, description: Settled amount after the partner's fee.}
+deposit_amount: {pii: none, sensitivity: medium, description: Deposit amount being reconciled.}
+settled_amount: {pii: none, sensitivity: medium, description: Amount the partner settled.}
+ledger_balance: {pii: none, sensitivity: medium, description: Balance implied by summing every completed movement.}
+difference: {pii: none, sensitivity: medium, description: Wallet balance minus ledger balance. Must be zero.}
+min_30d_volume_gbp: {pii: none, sensitivity: low, description: 30-day volume needed for the tier.}
+maker_fee_bps: {pii: none, sensitivity: low, description: Maker fee rate in basis points.}
+taker_fee_bps: {pii: none, sensitivity: low, description: Taker fee rate in basis points.}
+volume_gbp: {pii: none, sensitivity: low, description: Settled trading volume in GBP.}
+fee_revenue_gbp: {pii: none, sensitivity: low, description: Fee revenue in GBP.}
+source_amount: {pii: none, sensitivity: low, description: Sum of amounts in staging (the source).}
+mart_amount: {pii: none, sensitivity: low, description: Sum of amounts in the mart.}
+
+# ---------------------------------------------------------------- currency conversion
+gbp_per_unit: {pii: none, sensitivity: low, description: GBP value of one unit of the currency at the time of the transaction.}
+rate_type: {pii: none, sensitivity: low, description: Which rate limited the conversion's freshness (fx_rate, crypto_price or none for GBP).}
+rate_observed_at: {pii: none, sensitivity: low, description: When the rate used was observed (the older one, if two rates were combined).}
+rate_age_minutes: {pii: none, sensitivity: low, description: Minutes between the rate observation and the transaction.}
+rate_freshness_bucket: {pii: none, sensitivity: low, description: present, hour, day or stale, from the rate_freshness_buckets seed.}
+rate: {pii: none, sensitivity: low, description: FX rate, quoted as 1 GBP = rate.}
+close_price: {pii: none, sensitivity: low, description: Close price of the 5-minute candle in USD.}
+volume: {pii: none, sensitivity: low, description: Market volume in the candle.}
+observed_at: {pii: none, sensitivity: low, description: When the rate or price was known (candle end for prices).}
+candle_opened_at: {pii: none, sensitivity: low, description: Start of the 5-minute candle.}
+base_currency: {pii: none, sensitivity: low, description: Account base currency, or GBP for FX quotes.}
+quote_currency: {pii: none, sensitivity: low, description: Currency the pair is priced in.}
+currency_code: {pii: none, sensitivity: low, description: Currency or asset code.}
+base_asset: {pii: none, sensitivity: low, description: Asset bought or sold.}
+pair: {pii: none, sensitivity: low, description: Trading pair, for example BTC/GBP.}
+
+# ---------------------------------------------------------------- attributes
+account_type: {pii: none, sensitivity: low, description: Account type.}
+asset_code: {pii: none, sensitivity: low, description: Asset code.}
+decimal_places: {pii: none, sensitivity: low, description: Precision of the asset.}
+is_active: {pii: none, sensitivity: low, description: Whether the asset can be traded.}
+side: {pii: none, sensitivity: low, description: buy or sell.}
+liquidity: {pii: none, sensitivity: low, description: maker or taker.}
+order_type: {pii: none, sensitivity: low, description: market or limit.}
+fill_ratio: {pii: none, sensitivity: low, description: Filled quantity divided by order quantity.}
+method: {pii: none, sensitivity: low, description: Payment method (bank_transfer, card, crypto_network).}
+status: {pii: none, sensitivity: medium, description: Current status of the record.}
+signup_channel: {pii: none, sensitivity: low, description: Channel the customer signed up through.}
+fee_tier_code: {pii: none, sensitivity: low, description: Customer's fee tier.}
+tier_code: {pii: none, sensitivity: low, description: Fee tier code.}
+tier_name: {pii: none, sensitivity: low, description: Fee tier name.}
+marketing_opt_in: {pii: none, sensitivity: low, description: Marketing consent. Added by Flyway V11; null before the change.}
+lifecycle_stage: {pii: none, sensitivity: low, description: CRM lifecycle stage.}
+lead_status: {pii: none, sensitivity: low, description: CRM lead status.}
+event_name: {pii: none, sensitivity: low, description: Product event name.}
+platform: {pii: none, sensitivity: low, description: ios, android or web.}
+app_version: {pii: none, sensitivity: low, description: App version that sent the event.}
+delivery_delay_minutes: {pii: none, sensitivity: low, description: Minutes between the event happening and the collector receiving it.}
+is_late: {pii: none, sensitivity: low, description: True if the event arrived more than an hour after it happened.}
+description: {pii: none, sensitivity: low, description: Free-text description.}
+entity: {pii: none, sensitivity: low, description: Which business entity the row checks.}
+reconciliation_status: {pii: none, sensitivity: medium, description: matched, amount_mismatch, missing_settlement, orphan_settlement or awaiting_settlement.}
+is_reconciled: {pii: none, sensitivity: low, description: True when wallet and ledger balances are equal.}
+
+# ---------------------------------------------------------------- flags
+is_deleted: {pii: none, sensitivity: low, description: True if the row was deleted in the source (CDC _op = delete). The row is kept so the deletion is visible.}
+is_soft_deleted: {pii: none, sensitivity: low, description: True if deleted_at is set in the source.}
+is_hard_deleted: {pii: none, sensitivity: low, description: True if the row is missing from the latest primary-key extract (hard-deleted with no signal).}
+is_busted: {pii: none, sensitivity: low, description: True if operations reversed the trade.}
+is_closed: {pii: none, sensitivity: low, description: True if the customer closed their account.}
+is_current: {pii: none, sensitivity: low, description: True for the latest version or delivery.}
+is_currency_missing: {pii: none, sensitivity: low, description: True if currency_code arrived null from the source.}
+is_currency_repaired: {pii: none, sensitivity: low, description: True if currency_code was filled in from the account's base currency.}
+is_changed: {pii: none, sensitivity: low, description: True if the row hash differs from the previous delivery.}
+is_updated_at_not_bumped: {pii: none, sensitivity: low, description: True if the row changed but updated_at still predates this extract's window (source bug).}
+success: {pii: none, sensitivity: low, description: Whether the migration succeeded.}
+
+# ---------------------------------------------------------------- time
+created_at: {pii: none, sensitivity: low, description: When the row was created in the source, in UTC.}
+updated_at: {pii: none, sensitivity: low, description: When the row was last updated in the source, in UTC. Not reliable for ordering CDC changes.}
+deleted_at: {pii: none, sensitivity: low, description: When the row was soft-deleted, in UTC.}
+completed_at: {pii: none, sensitivity: low, description: When the deposit or withdrawal completed, in UTC.}
+occurred_at: {pii: none, sensitivity: low, description: When the event happened on the device, in UTC.}
+received_at: {pii: none, sensitivity: low, description: When the collector received the event, in UTC.}
+settled_at: {pii: none, sensitivity: low, description: When the partner settled, in UTC.}
+modified_at: {pii: none, sensitivity: low, description: When the CRM contact was last modified, in UTC.}
+installed_on: {pii: none, sensitivity: low, description: When the migration was applied, in UTC.}
+balance_at: {pii: none, sensitivity: low, description: Extract cut-off the balance is valid at.}
+valid_from: {pii: none, sensitivity: low, description: Start of the period this version applied.}
+valid_to: {pii: none, sensitivity: low, description: End of the period this version applied. Null if current.}
+trade_date: {pii: none, sensitivity: low, description: Trade date (UTC).}
+deposit_date: {pii: none, sensitivity: low, description: Date the deposit completed (UTC).}
+withdrawal_date: {pii: none, sensitivity: low, description: Date the withdrawal completed (UTC).}
+fee_date: {pii: none, sensitivity: low, description: Date the fee was charged (UTC).}
+event_date: {pii: none, sensitivity: low, description: Date the event happened (UTC).}
+settlement_date: {pii: none, sensitivity: low, description: Partner settlement date.}
+signup_date: {pii: none, sensitivity: low, description: Date the customer signed up.}
+first_deposit_date: {pii: none, sensitivity: low, description: Date of the customer's first completed deposit.}
+first_trade_date: {pii: none, sensitivity: low, description: Date of the customer's first settled trade.}
+erased_at: {pii: none, sensitivity: low, description: When the customer's personal data was erased.}
+activity_date: {pii: none, sensitivity: low, description: Date of the activity.}
+
+# ---------------------------------------------------------------- lineage and load metadata
+_batch_id: {pii: none, sensitivity: low, description: Nightly extract the row came from.}
+_lsn: {pii: none, sensitivity: low, description: Postgres log sequence number from CDC. The true order of changes.}
+_committed_at: {pii: none, sensitivity: low, description: When the change was committed in the source database (from CDC).}
+source_lsn: {pii: none, sensitivity: low, description: Highest log sequence number behind this row. Drives incremental processing.}
+max_source_lsn: {pii: none, sensitivity: low, description: Highest log sequence number behind this aggregate row.}
+source_batch_id: {pii: none, sensitivity: low, description: Nightly extract the latest change came from.}
+row_hash: {pii: none, sensitivity: low, description: Hash of the business columns, used to detect changes.}
+installed_rank: {pii: none, sensitivity: low, description: Order the migration was applied in.}
+version: {pii: none, sensitivity: low, description: Flyway migration version.}
+script: {pii: none, sensitivity: low, description: Migration file name.}
+checksum: {pii: none, sensitivity: low, description: Flyway checksum (CRC32) of the migration file.}
+
+# ---------------------------------------------------------------- aggregates
+trades: {pii: none, sensitivity: low, description: Number of settled trades.}
+active_traders: {pii: none, sensitivity: low, description: Distinct customers with a settled trade.}
+busted_trades: {pii: none, sensitivity: low, description: Trades reversed by operations.}
+stale_rate_trades: {pii: none, sensitivity: low, description: Trades converted with a stale rate.}
+conversions: {pii: none, sensitivity: low, description: Number of conversions.}
+source_rows: {pii: none, sensitivity: low, description: Row count in staging (the source).}
+mart_rows: {pii: none, sensitivity: low, description: Row count in the mart.}
+
+# ---------------------------------------------------------------- machine learning
+as_of_date: {pii: none, sensitivity: low, description: Date the features describe. Every feature uses only activity strictly before this date.}
+days_since_signup: {pii: none, sensitivity: low, description: Days from sign-up to as_of_date.}
+trades_7d: {pii: none, sensitivity: low, description: Settled trades in the 7 days before as_of_date.}
+trades_30d: {pii: none, sensitivity: low, description: Settled trades in the 30 days before as_of_date.}
+volume_gbp_7d: {pii: none, sensitivity: low, description: Trading volume in GBP in the 7 days before as_of_date.}
+volume_gbp_30d: {pii: none, sensitivity: low, description: Trading volume in GBP in the 30 days before as_of_date.}
+deposits_gbp_30d: {pii: none, sensitivity: low, description: Completed deposits in GBP in the 30 days before as_of_date.}
+withdrawals_gbp_30d: {pii: none, sensitivity: low, description: Completed withdrawals in GBP in the 30 days before as_of_date.}
+days_since_last_trade: {pii: none, sensitivity: low, description: Days since the last settled trade before as_of_date. Null if none.}
+feature_max_event_at: {pii: none, sensitivity: low, description: Latest event any feature on the row used. Must be before as_of_date (leakage test).}
+is_churned: {pii: none, sensitivity: low, description: Label. True if the customer made no settled trade in the 14 days from as_of_date.}
+label_window_start: {pii: none, sensitivity: low, description: Start of the label window (as_of_date).}
+label_window_end: {pii: none, sensitivity: low, description: End of the label window (exclusive).}
+
+# ================================================================ realistic source schema
+# ---------------------------------------------------------------- accounts and customers
+customer_account_id: {pii: indirect, sensitivity: medium, description: Id of the customer's primary account in the source database. Kept out of consumer layers.}
+primary_account_id: {pii: indirect, sensitivity: medium, description: For a sub-account, the primary account it belongs to. Null for a primary account.}
+is_sub_account: {pii: none, sensitivity: low, description: True for a sub-account (a separate balance owned by a primary account).}
+label: {pii: indirect, sensitivity: low, description: Name the customer gave the account. Free text.}
+kyc_level_id: {pii: none, sensitivity: medium, description: KYC level id (lookup).}
+kyc_level: {pii: none, sensitivity: medium, description: KYC level name (unverified, identity_verified, enhanced).}
+kyc_level_changed_at: {pii: none, sensitivity: low, description: When the account's KYC level last changed (UTC).}
+is_activated: {pii: none, sensitivity: low, description: True once the account can trade.}
+settings_fiat_currency: {pii: none, sensitivity: low, description: Display currency from the account settings JSON.}
+two_factor_enabled: {pii: none, sensitivity: low, description: Whether two-factor authentication is on (from the settings JSON).}
+profile_id: {pii: none, sensitivity: low, description: Customer profile id.}
+residential_country: {pii: indirect, sensitivity: medium, description: Country the customer lives in. Required by the business, not by the database, so it can be null.}
+identity_issuing_country: {pii: indirect, sensitivity: medium, description: Country that issued the customer's identity document.}
+preferred_fiat_currency_id: {pii: none, sensitivity: low, description: The customer's fiat currency id (renamed from preferredFiatCurrencyId).}
+fiat_currency: {pii: none, sensitivity: low, description: The customer's fiat currency code.}
+is_internal: {pii: none, sensitivity: low, description: True for accounts the business runs itself (market maker, staff). Excluded from customer metrics.}
+internal_type: {pii: none, sensitivity: low, description: market_maker or staff.}
+is_staff: {pii: none, sensitivity: low, description: True if the internal account belongs to a member of staff.}
+is_corporate: {pii: none, sensitivity: low, description: True for a business customer.}
+sub_account_count: {pii: none, sensitivity: low, description: Number of sub-accounts the customer has opened.}
+was_referred: {pii: none, sensitivity: low, description: True if another customer referred this one.}
+referrer_customer_key: {pii: indirect, sensitivity: low, description: Pseudonymised key of the customer who made the referral.}
+referred_customer_key: {pii: indirect, sensitivity: low, description: Pseudonymised key of the customer who was referred.}
+referral_id: {pii: none, sensitivity: low, description: Referral id.}
+corporate_id: {pii: none, sensitivity: low, description: Corporate record id.}
+company_type: {pii: none, sensitivity: low, description: Legal form of the business.}
+purpose: {pii: none, sensitivity: medium, description: Why the business uses the exchange.}
+nature_of_business: {pii: none, sensitivity: medium, description: What the business does.}
+country_of_registration: {pii: none, sensitivity: low, description: Country the business is registered in.}
+source_of_wealth: {pii: none, sensitivity: high, description: Declared source of wealth (AML).}
+source_of_funds: {pii: none, sensitivity: high, description: Declared source of funds (AML).}
+audit_id: {pii: none, sensitivity: low, description: KYC level audit id.}
+is_override: {pii: none, sensitivity: medium, description: True if staff set the KYC level by hand.}
+override_by: {pii: indirect, sensitivity: medium, description: Staff member who overrode the KYC level.}
+override_comment: {pii: indirect, sensitivity: medium, description: Why the KYC level was overridden. Free text.}
+
+# ---------------------------------------------------------------- reference data
+currency_id: {pii: none, sensitivity: low, description: Currency id (lookup).}
+currency_name: {pii: none, sensitivity: low, description: Currency name.}
+currency_type: {pii: none, sensitivity: low, description: fiat or crypto.}
+currency_pair_id: {pii: none, sensitivity: low, description: Currency pair id (lookup).}
+pair_symbol: {pii: none, sensitivity: low, description: Pair symbol, base then quote (for example BTCGBP).}
+base_currency_id: {pii: none, sensitivity: low, description: Base currency id of the pair.}
+quote_currency_id: {pii: none, sensitivity: low, description: Quote currency id of the pair.}
+tick_size: {pii: none, sensitivity: low, description: Smallest price step for the pair.}
+maker_rebate_bps: {pii: none, sensitivity: low, description: Rebate paid to makers on this tier, in basis points.}
+lookup_type: {pii: none, sensitivity: low, description: Which lookup table the row came from.}
+id: {pii: none, sensitivity: low, description: Lookup id.}
+name: {pii: none, sensitivity: low, description: Lookup name.}
+order_side_id: {pii: none, sensitivity: low, description: Order side id (lookup).}
+order_status_type_id: {pii: none, sensitivity: low, description: Order status id (lookup).}
+
+# ---------------------------------------------------------------- trades
+trade_leg_id: {pii: none, sensitivity: low, description: Trade id plus maker or taker. One row per side of a trade.}
+match_id: {pii: none, sensitivity: low, description: Matching engine id for the trade.}
+maker_order_id: {pii: none, sensitivity: low, description: Order that was resting on the book.}
+taker_order_id: {pii: none, sensitivity: low, description: Order that crossed the book.}
+maker_account_id: {pii: none, sensitivity: medium, description: Account on the maker side.}
+taker_account_id: {pii: none, sensitivity: medium, description: Account on the taker side.}
+taker_side: {pii: none, sensitivity: low, description: Side of the taker (buy or sell). The maker is on the other side.}
+maker_fee: {pii: none, sensitivity: medium, description: Fee charged to the maker.}
+maker_fee_currency_id: {pii: none, sensitivity: low, description: Currency of the maker fee.}
+maker_reward: {pii: none, sensitivity: medium, description: Rebate paid to the maker.}
+maker_reward_currency_id: {pii: none, sensitivity: low, description: Currency of the maker rebate.}
+taker_fee: {pii: none, sensitivity: medium, description: Fee charged to the taker.}
+taker_fee_currency_id: {pii: none, sensitivity: low, description: Currency of the taker fee.}
+rebate_amount: {pii: none, sensitivity: medium, description: Maker rebate on this leg, in the quote currency.}
+rebate_amount_gbp: {pii: none, sensitivity: medium, description: Maker rebate in GBP.}
+traded_at: {pii: none, sensitivity: low, description: When the trade matched (UTC).}
+busted_at: {pii: none, sensitivity: low, description: When the trade was busted (from the ledger reversal).}
+
+# ---------------------------------------------------------------- ledger
+transaction_id: {pii: none, sensitivity: low, description: Ledger entry id.}
+unique_id: {pii: none, sensitivity: low, description: Ledger entry's unique reference.}
+parent_unique_id: {pii: none, sensitivity: low, description: For a reversal, the unique_id of the entry it reverses.}
+transaction_type_id: {pii: none, sensitivity: low, description: Ledger transaction type id (lookup).}
+transaction_type: {pii: none, sensitivity: low, description: Ledger transaction type name, or unknown_<id> when the lookup has no row yet.}
+is_unknown_type: {pii: none, sensitivity: low, description: True when the transaction type is not in the lookup table yet.}
+credit_currency_id: {pii: none, sensitivity: low, description: Currency credited.}
+credit_currency: {pii: none, sensitivity: low, description: Currency code credited.}
+credit_value: {pii: none, sensitivity: medium, description: Amount credited.}
+debit_currency_id: {pii: none, sensitivity: low, description: Currency debited.}
+debit_currency: {pii: none, sensitivity: low, description: Currency code debited.}
+debit_value: {pii: none, sensitivity: medium, description: Amount debited.}
+fee_currency_id: {pii: none, sensitivity: low, description: Currency the fee was charged in.}
+fee_currency: {pii: none, sensitivity: low, description: Currency code the fee was charged in.}
+fee_value: {pii: none, sensitivity: medium, description: Fee charged on the entry.}
+internal_reference: {pii: none, sensitivity: low, description: What the entry is for, as type:id (for example trade:123).}
+reference_type: {pii: none, sensitivity: low, description: Type of the movement the entry is for.}
+reference_id: {pii: none, sensitivity: low, description: Id of the movement the entry is for.}
+cost_per_coin: {pii: none, sensitivity: low, description: Price per coin, from the nested additional_info JSON.}
+cost_per_coin_currency: {pii: none, sensitivity: low, description: Currency of cost_per_coin.}
+has_raw_info_mismatch: {pii: none, sensitivity: low, description: True when the second copy of additional_info disagrees with the parsed one.}
+event_at: {pii: none, sensitivity: low, description: When the ledger entry happened (UTC).}
+inserted_at: {pii: none, sensitivity: low, description: When the source row was written.}
+
+# ---------------------------------------------------------------- money movements
+movement_id: {pii: none, sensitivity: low, description: Movement type plus source id.}
+movement_type: {pii: none, sensitivity: low, description: Which rail table the movement came from (bank_deposit, crypto_withdrawal and so on).}
+direction: {pii: none, sensitivity: low, description: deposit or withdrawal.}
+rail: {pii: none, sensitivity: low, description: bank, crypto or onramp.}
+effective_at: {pii: none, sensitivity: low, description: When the movement took effect (completion time, else the ledger time, else creation).}
+is_completion_time_repaired: {pii: none, sensitivity: low, description: True when completed_at was missing and the ledger supplied it.}
+bank_deposit_id: {pii: none, sensitivity: low, description: Bank deposit id.}
+bank_withdrawal_id: {pii: none, sensitivity: low, description: Bank withdrawal id.}
+crypto_deposit_id: {pii: none, sensitivity: low, description: Crypto deposit id.}
+crypto_withdrawal_id: {pii: none, sensitivity: low, description: Crypto withdrawal id.}
+onramp_deposit_id: {pii: none, sensitivity: low, description: On-ramp purchase id.}
+partner_transaction_id: {pii: none, sensitivity: low, description: On-ramp partner's own transaction id.}
+credited_account_id: {pii: none, sensitivity: medium, description: Account credited (the sub-account when one was named).}
+partner_fee_amount: {pii: none, sensitivity: medium, description: Fee the on-ramp partner charged the customer.}
+transaction_at: {pii: none, sensitivity: low, description: When the on-ramp purchase settled.}
+transaction_hash: {pii: indirect, sensitivity: medium, description: Blockchain transaction hash. Public on chain, so it can link a customer to an address.}
+confirmations: {pii: none, sensitivity: low, description: Block confirmations seen.}
+network_type: {pii: none, sensitivity: low, description: Blockchain network.}
+source_created_at: {pii: none, sensitivity: low, description: When the transaction appeared on chain.}
+is_fully_confirmed: {pii: none, sensitivity: low, description: True once the wallet has enough confirmations.}
+fully_confirmed_at: {pii: none, sensitivity: low, description: When the deposit was fully confirmed.}
+is_credited: {pii: none, sensitivity: low, description: True once the customer's balance was credited.}
+credited_at: {pii: none, sensitivity: low, description: When the balance was credited.}
+is_review_declined: {pii: none, sensitivity: high, description: True when compliance declined the deposit.}
+priority: {pii: none, sensitivity: low, description: Withdrawal priority chosen by the customer.}
+reserved_at: {pii: none, sensitivity: low, description: When the withdrawal amount was reserved from the balance.}
+is_send_requested: {pii: none, sensitivity: low, description: True once the send was requested from the wallet service.}
+is_sent: {pii: none, sensitivity: low, description: True once the transaction was broadcast.}
+sent_at: {pii: none, sensitivity: low, description: When the transaction was broadcast.}
+is_failed: {pii: none, sensitivity: low, description: True when the withdrawal failed.}
+failed_at: {pii: none, sensitivity: low, description: When the withdrawal failed.}
+failed_error_code: {pii: none, sensitivity: low, description: Wallet service error code.}
+is_completed: {pii: none, sensitivity: low, description: True once the withdrawal completed.}
+is_travel_rule_required: {pii: none, sensitivity: medium, description: True when the Travel Rule applies (originator and beneficiary data must be exchanged).}
+has_impossible_state: {pii: none, sensitivity: low, description: True when the flags contradict each other (completed with no completion time).}
+transfer_id: {pii: none, sensitivity: low, description: Internal transfer id.}
+sender_account_id: {pii: none, sensitivity: medium, description: Account that sent the transfer.}
+recipient_account_id: {pii: none, sensitivity: medium, description: Account that received the transfer.}
+sender_customer_key: {pii: indirect, sensitivity: low, description: Pseudonymised key of the sender.}
+recipient_customer_key: {pii: indirect, sensitivity: low, description: Pseudonymised key of the recipient.}
+is_own_account_transfer: {pii: none, sensitivity: low, description: True when the customer moved money between their own accounts.}
+is_anonymous: {pii: none, sensitivity: low, description: True when the sender chose not to show their name to the recipient.}
+reversed_amount: {pii: none, sensitivity: medium, description: Amount of the transfer that was reversed.}
+initiated_at: {pii: none, sensitivity: low, description: When the transfer was started.}
+transfer_date: {pii: none, sensitivity: low, description: Date the transfer took effect.}
+
+# ---------------------------------------------------------------- balances
+balance_snapshot_id: {pii: none, sensitivity: low, description: Balance row id (one per account and currency).}
+available_amount: {pii: none, sensitivity: medium, description: Balance free to trade or withdraw.}
+reserved_amount: {pii: none, sensitivity: medium, description: Balance held by open orders.}
+withdraw_reserved_amount: {pii: none, sensitivity: medium, description: Balance held by pending withdrawals.}
+lend_reserved_amount: {pii: none, sensitivity: medium, description: Balance held in lending (not modelled; always zero here).}
+borrow_collateral_reserved_amount: {pii: none, sensitivity: medium, description: Balance held as borrowing collateral (not modelled; always zero here).}
+borrowed_amount: {pii: none, sensitivity: medium, description: Amount borrowed (not modelled; always zero here).}
+reported_balance: {pii: none, sensitivity: medium, description: Balance as the source reports it.}
+is_new_balance: {pii: none, sensitivity: low, description: True when the balance row first appeared in this delivery.}
+ledger_entries: {pii: none, sensitivity: low, description: Number of ledger entries found for the movement.}
+
+# ---------------------------------------------------------------- compliance reviews
+review_item_id: {pii: none, sensitivity: medium, description: Compliance review id.}
+review_item_type_id: {pii: none, sensitivity: low, description: Review type id.}
+review_item_type_name: {pii: none, sensitivity: low, description: Review type name copied onto the row by the application.}
+review_status_id: {pii: none, sensitivity: medium, description: Review status id (lookup).}
+review_status_name: {pii: none, sensitivity: medium, description: Review status name copied onto the row by the application.}
+review_type: {pii: none, sensitivity: medium, description: What kind of movement was held.}
+review_status: {pii: none, sensitivity: medium, description: pending, approved or declined.}
+review_flag_id: {pii: none, sensitivity: low, description: Review flag id.}
+flag: {pii: none, sensitivity: medium, description: Why the movement was held (high_value, watchlist_address, travel_rule, new_address).}
+flags: {pii: none, sensitivity: medium, description: Every reason the movement was held, comma separated.}
+flag_count: {pii: none, sensitivity: low, description: Number of reasons the movement was held.}
+flagged_at: {pii: none, sensitivity: low, description: When the flag was raised.}
+review_audit_id: {pii: none, sensitivity: low, description: Review audit id.}
+updated_by: {pii: indirect, sensitivity: medium, description: Staff member who changed the review status. Null for automatic changes.}
+new_review_status_id: {pii: none, sensitivity: medium, description: Status the review moved to.}
+changed_at: {pii: none, sensitivity: low, description: When the review status changed (UTC).}
+is_under_review: {pii: none, sensitivity: medium, description: True when the movement was held for compliance review.}
+placed_under_review_at: {pii: none, sensitivity: low, description: When the movement was held.}
+review_completed_at: {pii: none, sensitivity: low, description: When the review was decided.}
+subject_type: {pii: none, sensitivity: low, description: Which kind of movement the review is about.}
+subject_id: {pii: none, sensitivity: low, description: Id of the movement the review is about.}
+opened_at: {pii: none, sensitivity: low, description: When the review was opened (UTC).}
+decided_at: {pii: none, sensitivity: low, description: When the review was approved or declined.}
+has_named_reviewer: {pii: none, sensitivity: low, description: True when a named member of staff made the decision.}
+minutes_to_decision: {pii: none, sensitivity: low, description: Minutes from opening to decision.}
+review_date: {pii: none, sensitivity: low, description: Date the review was opened.}
+fee_type: {pii: none, sensitivity: low, description: trading_fee, maker_rebate or withdrawal_fee.}
+
+# ---------------------------------------------------------------- seeds, snapshots and the time spine
+freshness_bucket: {pii: none, sensitivity: low, description: Freshness bucket name.}
+min_age_minutes: {pii: none, sensitivity: low, description: Inclusive lower bound of the bucket in minutes.}
+max_age_minutes: {pii: none, sensitivity: low, description: Exclusive upper bound of the bucket in minutes. Null for stale.}
+sort_order: {pii: none, sensitivity: low, description: Freshest first.}
+date_day: {pii: none, sensitivity: low, description: Calendar day.}
+dbt_scd_id: {pii: none, sensitivity: low, description: Snapshot row id.}
+dbt_updated_at: {pii: none, sensitivity: low, description: Source updated_at captured by the snapshot.}
+dbt_valid_from: {pii: none, sensitivity: low, description: Start of the period this snapshot version was valid.}
+dbt_valid_to: {pii: none, sensitivity: low, description: End of the period this snapshot version was valid. Null if current.}

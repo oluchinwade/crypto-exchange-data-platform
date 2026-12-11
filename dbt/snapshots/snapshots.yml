@@ -1,0 +1,30 @@
+snapshots:
+  - name: snap_customer_profiles
+    relation: ref('stg_oltp__account_profiles')
+    description: >
+      Type 2 history of customer profiles (fee tier, status, region). Built on the
+      pseudonymised staging model, so the snapshot never holds direct personal data.
+      Timestamp strategy on updated_at, so valid_from is when the change happened in the
+      source, not when the snapshot ran.
+    config:
+      schema: snapshots
+      unique_key: profile_id
+      strategy: timestamp
+      updated_at: updated_at
+      meta:
+        owner: data-platform
+        materialisation_reason: History matters for customers (tier and status over time) and the source only keeps the current row.
+
+  - name: snap_kyc_checks
+    relation: ref('stg_oltp__kyc_checks')
+    description: >
+      Type 2 history of KYC check outcomes and risk ratings. Regulators can ask what a
+      customer's risk rating was on a given date; the source only keeps the current value.
+    config:
+      schema: snapshots
+      unique_key: check_id
+      strategy: timestamp
+      updated_at: updated_at
+      meta:
+        owner: compliance-data
+        materialisation_reason: Regulatory point-in-time questions need the full history of each check.

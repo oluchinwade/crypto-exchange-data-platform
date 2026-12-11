@@ -1,0 +1,55 @@
+[project]
+name = "crypto-exchange-data-platform"
+version = "0.1.0"
+description = "End-to-end data platform for a fictional regulated crypto exchange: seeds, dbt, semantic layer, ML features and an evaluated agent."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Pearl Nwade" }]
+license = { text = "MIT" }
+dependencies = [
+    "anthropic>=1.0",
+    "dbt-core>=1.10",
+    "dbt-duckdb>=1.10",
+    "dbt-metricflow[dbt-duckdb]>=0.16",
+    "duckdb>=1.2",
+    "faker>=30",
+    "pyarrow>=17",
+    "pyyaml>=6",
+    "streamlit>=1.40",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "sqlfluff>=3.0",
+    "sqlfluff-templater-dbt>=3.0",
+]
+ml = [
+    "ipykernel>=6.29",
+    "nbconvert>=7.16",
+    "nbformat>=5.10",
+    "pandas>=2.2",
+    "scikit-learn>=1.5",
+]
+
+[tool.uv]
+package = false
+default-groups = ["dev", "ml"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Notebooks set sys.path before importing project modules.
+"notebooks/*.ipynb" = ["E402"]
+"scripts/make_notebook.py" = ["E501"]  # notebook cell source
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["pipeline: needs the warehouse built by `make demo`"]

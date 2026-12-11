@@ -1,0 +1,38 @@
+name: Source schema change impact
+
+# For teams without Flyway history in the warehouse: any pull request that touches the
+# source database migrations gets a comment listing the dbt models, tests and consumers
+# downstream of every table and column it changes.
+
+on:
+  pull_request:
+    paths:
+      - source_db/migrations/**
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  impact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      - name: Parse the dbt project (lineage only, no warehouse needed)
+        working-directory: dbt
+        run: DBT_PROFILES_DIR=. uv run dbt parse
+      - name: Work out the impact
+        run: |
+          uv run python -m schema_watch.pr_impact \
+            --base origin/${{ github.base_ref }} --out impact.md
+      - name: Comment on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr comment ${{ github.event.pull_request.number }} --body-file impact.md \
+            --edit-last || gh pr comment ${{ github.event.pull_request.number }} --body-file impact.md

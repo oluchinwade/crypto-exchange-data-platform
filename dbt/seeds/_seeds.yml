@@ -1,0 +1,32 @@
+version: 2
+
+seeds:
+  - name: rate_freshness_buckets
+    description: >
+      How fresh the FX rate or crypto price behind a currency conversion was. Every
+      converted amount is tagged with one of these buckets by the age of the rate used,
+      measured from the rate's observation time to the transaction time. Lower bound is
+      inclusive, upper bound exclusive, so every age falls into exactly one bucket.
+      Thresholds are data, not code: change them here, not in SQL.
+    meta:
+      owner: data-platform
+      materialisation_reason: Small, hand-maintained reference data owned by the data team.
+    config:
+      column_types:
+        rate_type: varchar
+        freshness_bucket: varchar
+        min_age_minutes: integer
+        max_age_minutes: integer
+        sort_order: integer
+        description: varchar
+    columns:
+      - name: rate_type
+        description: crypto_price or fx_rate.
+      - name: freshness_bucket
+        description: present, hour, day or stale.
+      - name: min_age_minutes
+        description: Inclusive lower bound of the rate's age in minutes.
+      - name: max_age_minutes
+        description: Exclusive upper bound in minutes. Null for the open-ended stale bucket.
+      - name: sort_order
+        description: Freshest first.

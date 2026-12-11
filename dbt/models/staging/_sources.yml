@@ -1,0 +1,181 @@
+version: 2
+
+# Raw tables are written by the Python loader (loader/). Everything lands as text plus
+# load metadata; staging applies types. The raw schema is restricted: it is the only place
+# raw personal data lives.
+
+sources:
+  - name: oltp
+    description: Nightly extracts from the exchange's production Postgres database.
+    schema: raw
+    loaded_at_field: _loaded_at
+    config:
+      freshness:
+        warn_after: {count: 26, period: hour}
+        error_after: {count: 50, period: hour}
+    meta:
+      owner: data-platform
+      contains_pii: true
+    tables:
+      - name: trades
+        identifier: oltp__trades
+        description: "One row per match with both sides (maker and taker). Never updated: busts are ledger reversals."
+        meta: {extraction_pattern: cdc}
+      - name: orders
+        identifier: oltp__orders
+        meta: {extraction_pattern: cdc}
+      - name: crypto_deposits
+        identifier: oltp__crypto_deposits
+        meta: {extraction_pattern: cdc}
+      - name: crypto_withdrawals
+        identifier: oltp__crypto_withdrawals
+        description: Crypto sends. Lifecycle as flag and timestamp pairs; send_address renamed destination_address by Flyway V10.
+        meta: {extraction_pattern: cdc}
+      - name: bank_deposits
+        identifier: oltp__bank_deposits
+        meta: {extraction_pattern: cdc}
+      - name: bank_withdrawals
+        identifier: oltp__bank_withdrawals
+        meta: {extraction_pattern: cdc}
+      - name: internal_transfers
+        identifier: oltp__internal_transfers
+        meta: {extraction_pattern: cdc}
+      - name: account_transactions
+        identifier: oltp__account_transactions
+        description: "The ledger: every balance movement as credit, debit and fee. Balances derive from it."
+        meta: {extraction_pattern: cdc}
+      - name: accounts
+        identifier: oltp__accounts
+        description: "Account hierarchy: primary accounts are customers; sub-accounts point to them. DATETIME columns are UTC with no zone."
+        meta: {extraction_pattern: incremental_updated_at}
+      - name: account_profiles
+        identifier: oltp__account_profiles
+        description: Personal data for each customer (one profile per primary account). Direct PII.
+        meta: {extraction_pattern: incremental_updated_at}
+        columns:
+          - {name: first_name, meta: {pii: direct, sensitivity: high}}
+          - {name: last_name, meta: {pii: direct, sensitivity: high}}
+          - {name: email, meta: {pii: direct, sensitivity: high}}
+          - {name: phone, meta: {pii: direct, sensitivity: high}}
+          - {name: date_of_birth, meta: {pii: direct, sensitivity: high}}
+          - {name: address_line_1, meta: {pii: direct, sensitivity: high}}
+          - {name: city, meta: {pii: indirect, sensitivity: medium}}
+          - {name: postcode, meta: {pii: indirect, sensitivity: high}}
+          - {name: national_id, meta: {pii: direct, sensitivity: high}}
+          - {name: residential_country, meta: {pii: indirect, sensitivity: low}}
+      - name: kyc_checks
+        identifier: oltp__kyc_checks
+        description: KYC vendor results. Timestamps are London local time with no offset.
+        meta: {extraction_pattern: incremental_updated_at}
+      - name: review_items
+        identifier: oltp__review_items
+        meta: {extraction_pattern: incremental_updated_at}
+      - name: accounts_keys
+        identifier: oltp__accounts_keys
+        meta: {extraction_pattern: primary_keys}
+      - name: account_profiles_keys
+        identifier: oltp__account_profiles_keys
+        meta: {extraction_pattern: primary_keys}
+      - name: kyc_checks_keys
+        identifier: oltp__kyc_checks_keys
+        meta: {extraction_pattern: primary_keys}
+      - name: corporates
+        identifier: oltp__corporates
+        meta: {extraction_pattern: append_only}
+        columns:
+          - {name: company_name, meta: {pii: indirect, sensitivity: high}}
+          - {name: registration_number, meta: {pii: indirect, sensitivity: high}}
+      - name: referrals
+        identifier: oltp__referrals
+        meta: {extraction_pattern: append_only}
+      - name: kyc_level_audits
+        identifier: oltp__kyc_level_audits
+        meta: {extraction_pattern: append_only}
+      - name: review_flags
+        identifier: oltp__review_flags
+        meta: {extraction_pattern: append_only}
+      - name: review_audits
+        identifier: oltp__review_audits
+        meta: {extraction_pattern: append_only}
+      - name: onramp_partner_deposits
+        identifier: oltp__onramp_partner_deposits
+        meta: {extraction_pattern: append_only}
+      - name: balance_snapshots
+        identifier: oltp__balance_snapshots
+        description: Full extract every night, because updated_at is not reliable.
+        meta: {extraction_pattern: full_extract}
+      - name: currencies
+        identifier: oltp__currencies
+        meta: {extraction_pattern: full_snapshot}
+      - name: currency_pairs
+        identifier: oltp__currency_pairs
+        meta: {extraction_pattern: full_snapshot}
+      - name: fee_tiers
+        identifier: oltp__fee_tiers
+        meta: {extraction_pattern: full_snapshot}
+      - name: order_sides
+        identifier: oltp__order_sides
+        meta: {extraction_pattern: full_snapshot}
+      - name: order_status_types
+        identifier: oltp__order_status_types
+        meta: {extraction_pattern: full_snapshot}
+      - name: transaction_types
+        identifier: oltp__transaction_types
+        meta: {extraction_pattern: full_snapshot}
+      - name: kyc_levels
+        identifier: oltp__kyc_levels
+        meta: {extraction_pattern: full_snapshot}
+      - name: review_statuses
+        identifier: oltp__review_statuses
+        meta: {extraction_pattern: full_snapshot}
+      - name: internal_accounts
+        identifier: oltp__internal_accounts
+        description: Market maker and staff accounts, excluded from customer metrics.
+        meta: {extraction_pattern: full_snapshot}
+      - name: flyway_schema_history
+        identifier: oltp__flyway_schema_history
+        meta: {extraction_pattern: full_snapshot}
+      - name: batches
+        identifier: _batches
+        description: Control table written by the loader, one row per nightly extract.
+        loaded_at_field: loaded_at
+
+  - name: market
+    description: Market data from an external API.
+    schema: raw
+    loaded_at_field: _loaded_at
+    config:
+      freshness:
+        warn_after: {count: 26, period: hour}
+    tables:
+      - {name: prices, identifier: market__prices}
+      - {name: fx_rates, identifier: market__fx_rates}
+
+  - name: events
+    description: Product event stream, one JSON object per line.
+    schema: raw
+    loaded_at_field: _loaded_at
+    config:
+      freshness:
+        warn_after: {count: 26, period: hour}
+    tables:
+      - {name: product_events, identifier: events__product_events}
+
+  - name: partner
+    description: Payment partner settlements, shared as Parquet (data share pattern).
+    schema: raw
+    tables:
+      - {name: settlements, identifier: partner__settlements}
+
+  - name: saas
+    description: CRM contacts export (HubSpot style). Contains direct PII.
+    schema: raw
+    meta: {contains_pii: true}
+    tables:
+      - name: crm_contacts
+        identifier: saas__crm_contacts
+        columns:
+          - {name: email, meta: {pii: direct, sensitivity: high}}
+          - {name: firstname, meta: {pii: direct, sensitivity: high}}
+          - {name: lastname, meta: {pii: direct, sensitivity: high}}
+          - {name: phone, meta: {pii: direct, sensitivity: high}}

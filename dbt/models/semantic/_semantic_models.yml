@@ -1,0 +1,225 @@
+version: 2
+
+# The semantic layer: every business metric is defined once here. The dashboard, the
+# notebook and the agent all query these definitions, so a number means the same thing
+# everywhere. Only pseudonymised keys are exposed: no personal data reaches this layer.
+
+models:
+  - name: metricflow_time_spine
+    description: Daily calendar for the semantic layer.
+    time_spine:
+      standard_granularity_column: date_day
+    columns:
+      - name: date_day
+        granularity: day
+
+semantic_models:
+  - name: trades
+    description: >
+      Customer trade legs, valued in GBP at execution. Every trade has a maker leg and a taker
+      leg; one of them is the market maker (an internal account), so customer legs count each
+      trade once. Internal legs and busted trades are excluded from every measure.
+    model: ref('fct_trade_legs')
+    defaults:
+      agg_time_dimension: trade_date
+    entities:
+      - {name: trade, type: primary, expr: trade_leg_id}
+      - {name: customer, type: foreign, expr: customer_key}
+    dimensions:
+      - {name: trade_date, type: time, type_params: {time_granularity: day}}
+      - {name: pair, type: categorical, expr: pair_symbol}
+      - {name: base_asset, type: categorical}
+      - {name: quote_currency, type: categorical}
+      - {name: side, type: categorical}
+      - {name: liquidity, type: categorical}
+      - {name: is_busted, type: categorical}
+      - {name: rate_freshness_bucket, type: categorical}
+    measures:
+      - name: trading_volume_gbp
+        description: GBP value of customer trades. Busted trades and internal accounts are excluded.
+        agg: sum
+        expr: "case when not is_internal and not is_busted then quote_amount_gbp else 0 end"
+      - name: settled_trades
+        agg: sum
+        expr: "case when not is_internal and not is_busted then 1 else 0 end"
+      - name: active_traders
+        description: Distinct customers with at least one trade that was not busted.
+        agg: count_distinct
+        expr: "case when not is_internal and not is_busted then customer_key end"
+
+  - name: deposits
+    description: Deposits, valued in GBP when they completed.
+    model: ref('fct_deposits')
+    defaults:
+      agg_time_dimension: deposit_date
+    entities:
+      - {name: deposit, type: primary, expr: deposit_id}
+      - {name: customer, type: foreign, expr: customer_key}
+    dimensions:
+      - {name: deposit_date, type: time, type_params: {time_granularity: day}}
+      - {name: deposit_currency, type: categorical, expr: currency_code}
+      - {name: deposit_method, type: categorical, expr: method}
+      - {name: deposit_rail, type: categorical, expr: rail}
+      - {name: deposit_status, type: categorical, expr: status}
+    measures:
+      - name: deposits_gbp
+        description: Completed deposits in GBP. Deposits deleted in the source are excluded.
+        agg: sum
+        expr: "case when status = 'completed' and not is_internal then amount_gbp else 0 end"
+
+  - name: withdrawals
+    description: Withdrawals, valued in GBP when they completed.
+    model: ref('fct_withdrawals')
+    defaults:
+      agg_time_dimension: withdrawal_date
+    entities:
+      - {name: withdrawal, type: primary, expr: withdrawal_id}
+      - {name: customer, type: foreign, expr: customer_key}
+    dimensions:
+      - {name: withdrawal_date, type: time, type_params: {time_granularity: day}}
+      - {name: withdrawal_currency, type: categorical, expr: currency_code}
+      - {name: withdrawal_rail, type: categorical, expr: rail}
+    measures:
+      - name: withdrawals_gbp
+        description: Completed withdrawals in GBP. Internal accounts are excluded.
+        agg: sum
+        expr: "case when status = 'completed' and not is_internal then amount_gbp else 0 end"
+
+  - name: fees
+    description: >
+      Trading and withdrawal fees in GBP, net of maker rebates paid to VIP customers. Fees on
+      busted trades are refunded, so they are excluded upstream.
+    model: ref('fct_fees')
+    defaults:
+      agg_time_dimension: fee_date
+    entities:
+      - {name: fee, type: primary, expr: fee_id}
+      - {name: customer, type: foreign, expr: customer_key}
+    dimensions:
+      - {name: fee_date, type: time, type_params: {time_granularity: day}}
+      - {name: fee_type, type: categorical}
+      - {name: fee_currency, type: categorical, expr: currency_code}
+    measures:
+      - name: fee_revenue_gbp
+        agg: sum
+        expr: amount_gbp
+
+  - name: customers
+    description: Customers (pseudonymised). Internal accounts (market maker, staff) are not counted.
+    model: ref('dim_customers')
+    defaults:
+      agg_time_dimension: signup_date
+    entities:
+      - {name: customer, type: primary, expr: customer_key}
+    dimensions:
+      - {name: signup_date, type: time, type_params: {time_granularity: day}}
+      - {name: region, type: categorical}
+      - {name: signup_channel, type: categorical}
+      - {name: fee_tier, type: categorical, expr: fee_tier_code}
+      - {name: kyc_risk_rating, type: categorical}
+      - {name: age_band, type: categorical, expr: age_band_at_signup}
+      - {name: kyc_level, type: categorical}
+      - {name: account_type, type: categorical}
+      - {name: was_referred, type: categorical}
+    measures:
+      - name: new_customers
+        agg: sum
+        expr: "case when not is_internal then 1 else 0 end"
+
+  - name: reviews
+    description: Compliance reviews of held movements.
+    model: ref('fct_reviews')
+    defaults:
+      agg_time_dimension: review_date
+    entities:
+      - {name: review, type: primary, expr: review_item_id}
+      - {name: customer, type: foreign, expr: customer_key}
+    dimensions:
+      - {name: review_date, type: time, type_params: {time_granularity: day}}
+      - {name: review_type, type: categorical}
+      - {name: review_status, type: categorical}
+    measures:
+      - name: reviews_opened
+        agg: count
+        expr: review_item_id
+      - name: reviews_declined
+        agg: sum
+        expr: "case when review_status = 'declined' then 1 else 0 end"
+      - name: review_minutes_to_decision
+        agg: median
+        expr: minutes_to_decision
+
+metrics:
+  - name: trading_volume_gbp
+    label: Trading volume (GBP)
+    description: GBP value of customer trades that were not busted.
+    type: simple
+    type_params: {measure: trading_volume_gbp}
+  - name: trades
+    label: Trades
+    description: Number of customer trades that were not busted.
+    type: simple
+    type_params: {measure: settled_trades}
+  - name: active_traders
+    label: Active traders
+    description: Distinct customers with at least one settled trade in the period.
+    type: simple
+    type_params: {measure: active_traders}
+  - name: average_trade_size_gbp
+    label: Average trade size (GBP)
+    description: Trading volume divided by the number of settled trades.
+    type: ratio
+    type_params:
+      numerator: trading_volume_gbp
+      denominator: trades
+  - name: fee_revenue_gbp
+    label: Fee revenue (GBP)
+    description: Trading and withdrawal fees charged, net of maker rebates.
+    type: simple
+    type_params: {measure: fee_revenue_gbp}
+  - name: deposits_gbp
+    label: Deposits (GBP)
+    description: Completed deposits.
+    type: simple
+    type_params: {measure: deposits_gbp}
+  - name: withdrawals_gbp
+    label: Withdrawals (GBP)
+    description: Completed withdrawals.
+    type: simple
+    type_params: {measure: withdrawals_gbp}
+  - name: net_flows_gbp
+    label: Net flows (GBP)
+    description: Deposits minus withdrawals.
+    type: derived
+    type_params:
+      expr: deposits_gbp - withdrawals_gbp
+      metrics:
+        - name: deposits_gbp
+        - name: withdrawals_gbp
+  - name: new_customers
+    label: New customers
+    description: Customers who signed up in the period.
+    type: simple
+    type_params: {measure: new_customers}
+  - name: reviews_opened
+    label: Compliance reviews opened
+    description: Movements held for compliance review in the period.
+    type: simple
+    type_params: {measure: reviews_opened}
+  - name: reviews_declined
+    label: Compliance reviews declined
+    description: Held movements whose review was declined.
+    type: simple
+    type_params: {measure: reviews_declined}
+  - name: review_decline_rate
+    label: Review decline rate
+    description: Share of compliance reviews that were declined.
+    type: ratio
+    type_params:
+      numerator: reviews_declined
+      denominator: reviews_opened
+  - name: median_review_minutes
+    label: Median time to decision (minutes)
+    description: Median minutes from a review opening to its decision.
+    type: simple
+    type_params: {measure: review_minutes_to_decision}

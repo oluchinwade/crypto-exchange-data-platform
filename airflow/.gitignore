@@ -1,0 +1,4 @@
+# Synced from the repository by `make airflow-sync`; never committed twice.
+include/platform/
+.astro/
+airflow_settings.yaml

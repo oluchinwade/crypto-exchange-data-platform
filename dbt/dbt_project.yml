@@ -1,0 +1,49 @@
+name: exchange_platform
+version: "0.1.0"
+config-version: 2
+profile: exchange_platform
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+snapshot-paths: ["snapshots"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+analysis-paths: ["analyses"]
+
+target-path: target
+clean-targets: ["target", "dbt_packages"]
+
+# Layers are filled in from Phase 2 onwards. Materialisations are set per layer here and
+# overridden per model where the materialisation guide says so.
+models:
+  exchange_platform:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: ephemeral
+    marts:
+      +schema: marts
+      +materialized: table
+    ml:
+      +schema: ml
+      +materialized: table
+    semantic:
+      +schema: semantic
+    restricted:
+      +schema: restricted
+      +materialized: view
+      +meta: {contains_pii: true}
+
+seeds:
+  exchange_platform:
+    +schema: reference
+
+vars:
+  pii_hash_salt: "{{ env_var('PII_HASH_SALT', 'dev-only-not-a-secret') }}"
+  # Who is reading: analyst (masked), compliance or data_protection (unmasked).
+  viewer_role: "{{ env_var('DBT_VIEWER_ROLE', 'analyst') }}"
+
+flags:
+  send_anonymous_usage_stats: false

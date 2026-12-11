@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DBT_TARGET: ci
+  PII_HASH_SALT: ci-only-not-a-secret
+
+jobs:
+  checks:
+    name: Lint, unit tests, build, pipeline tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --frozen
+
+      - name: Lint Python
+        run: uv run ruff check .
+
+      - name: Unit tests (generator, loader, schema watch, agent harness)
+        run: uv run pytest -q -m "not pipeline"
+
+      - name: Download the production manifest for slim CI
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh run list --workflow ci.yml --branch main --status success -L 1 \
+                   --json databaseId -q '.[0].databaseId' || true)
+          if [ -n "$run_id" ]; then
+            gh run download "$run_id" --name prod-manifest --dir prod-state || true
+          fi
+
+      - name: Two-night demo build (DuckDB, CI target)
+        run: make demo TARGET=ci
+
+      - name: Slim CI selection (what Snowflake would rebuild for this change)
+        if: github.event_name == 'pull_request'
+        working-directory: dbt
+        run: |
+          if [ -f ../prod-state/manifest.json ]; then
+            DBT_PROFILES_DIR=. uv run dbt ls --select state:modified+ --state ../prod-state \
+              --resource-type model > ../changed_models.txt
+            echo "Models changed by this PR (and everything downstream):"
+            cat ../changed_models.txt
+            echo "Re-running only their tests:"
+            DBT_PROFILES_DIR=. uv run dbt test --select state:modified+ --state ../prod-state
+          else
+            echo "No production manifest yet: the full build above already ran every test."
+          fi
+
+      - name: Pipeline tests (manifest coverage, erasure, dashboard, notebook)
+        run: uv run pytest -q -m pipeline
+
+      - name: Generated files are up to date
+        run: |
+          uv run python scripts/build_dbt_properties.py --check
+          uv run python -m semantic.snowflake_views --check
+
+      - name: Lint SQL
+        run: uv run sqlfluff lint dbt/models dbt/tests dbt/macros
+
+      - name: Keep the manifest as the production state for slim CI
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: prod-manifest
+          path: dbt/target/manifest.json
+          retention-days: 30
+
+  airflow-dags:
+    name: Airflow DAGs import cleanly
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Check DAGs against Airflow 3.1 (the Astro Runtime version)
+        run: |
+          uv venv -p 3.12 .airflow-venv
+          uv pip install --python .airflow-venv "apache-airflow==3.1.*" pytest
+          PYTHONPATH=airflow/dags .airflow-venv/bin/python -m pytest -q tests/test_airflow_dags.py
+
+  agent-evals:
+    name: Agent evals by category
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: checks
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip without an API key
+        if: env.ANTHROPIC_API_KEY == ''
+        run: echo "ANTHROPIC_API_KEY is not set for this repository, so evals are skipped."
+      - uses: astral-sh/setup-uv@v5
+        if: env.ANTHROPIC_API_KEY != ''
+      - name: Build and run evals (fails if any category drops more than 10 points)
+        if: env.ANTHROPIC_API_KEY != ''
+        run: |
+          uv sync --frozen
+          make demo TARGET=ci
+          uv run python -m agent.evals

@@ -1,0 +1,423 @@
+# Model properties: description, owner, test tier, and why each materialisation was chosen.
+#
+# Tiers (see docs/test-strategy.md):
+#   1  money and regulatory facts: data tests block the build (severity error), failures stored
+#   2  important: data tests warn
+#   3  everything else: model contract only (column names and types), no data tests
+#
+# Tests listed here get their severity, tags and store_failures from the tier.
+# scripts/build_dbt_properties.py turns this file and governance/column_registry.yml into the
+# dbt YAML for every model.
+
+# ======================================================================= staging (tier 3)
+# CDC tables: replays dropped on _lsn, latest change per key by _lsn, CDC deletes flagged.
+stg_oltp__trades:
+  tier: 3
+  owner: data-platform
+  description: One row per match with both sides on it (maker and taker). Never updated in the source; busts are ledger reversals.
+  materialisation_reason: View. The fact table downstream does the incremental work.
+  deletes: CDC deletes flagged with is_deleted.
+stg_oltp__orders:
+  tier: 3
+  owner: data-platform
+  description: Current orders from CDC. Side and status are lookup ids, resolved downstream.
+  materialisation_reason: View.
+  deletes: CDC deletes flagged with is_deleted.
+stg_oltp__account_transactions:
+  tier: 3
+  owner: finance-data
+  description: The ledger from CDC, with the nested additional_info JSON flattened and every key read as optional.
+  materialisation_reason: View.
+  deletes: CDC deletes and soft deletes (deleted_at) flagged with is_deleted.
+stg_oltp__crypto_deposits:
+  tier: 3
+  owner: data-platform
+  description: Current crypto deposits. Status derived from the lifecycle flags and timestamps.
+  materialisation_reason: View.
+  deletes: CDC deletes and soft deletes flagged with is_deleted.
+stg_oltp__crypto_withdrawals:
+  tier: 3
+  owner: data-platform
+  description: Current crypto withdrawals. Status derived from lifecycle flags; old and new destination column names coalesced (Flyway V10); impossible states flagged.
+  materialisation_reason: View.
+  deletes: CDC deletes flagged with is_deleted.
+stg_oltp__bank_deposits:
+  tier: 3
+  owner: data-platform
+  description: Current bank deposits from CDC. A missing currency is flagged for repair downstream.
+  materialisation_reason: View.
+  deletes: Deposits created in error arrive as CDC deletes and are flagged.
+stg_oltp__bank_withdrawals:
+  tier: 3
+  owner: data-platform
+  description: Current bank withdrawals from CDC.
+  materialisation_reason: View.
+  deletes: CDC deletes flagged with is_deleted.
+stg_oltp__internal_transfers:
+  tier: 3
+  owner: data-platform
+  description: Transfers between accounts on the exchange. Status derived from review fields and the reversed amount.
+  materialisation_reason: View.
+  deletes: CDC deletes flagged with is_deleted.
+# Incremental by updated_at, with primary-key extracts for hard deletes.
+stg_oltp__accounts:
+  tier: 3
+  owner: data-platform
+  description: Every account, primary and sub-account. customer_key comes from the primary account, so sub-accounts roll up to their owner.
+  materialisation_reason: View over the incremental extract, latest batch wins.
+  deletes: Soft deletes from deleted_at; hard deletes from the primary-key extract.
+stg_oltp__account_profiles:
+  tier: 3
+  owner: data-platform
+  description: Customer profiles, pseudonymised. Direct identifiers stop here. preferredFiatCurrencyId renamed from camelCase.
+  materialisation_reason: View. Cheap, always fresh, and keeps no copy of personal data.
+  deletes: Soft deletes from deleted_at; hard deletes from the primary-key extract.
+stg_oltp__kyc_checks:
+  tier: 3
+  owner: compliance-data
+  description: Current KYC checks, timestamps converted from London local time to UTC.
+  materialisation_reason: View. Small table, always fresh.
+  deletes: Hard deletes (vendor duplicates purged) flagged from the primary-key extract.
+stg_oltp__review_items:
+  tier: 3
+  owner: compliance-data
+  description: Compliance review items. Type and status names are copies; the ids are the source of truth.
+  materialisation_reason: View over the incremental extract.
+# Append-only tables: rows are written once.
+stg_oltp__kyc_level_audits:
+  tier: 3
+  owner: compliance-data
+  description: Every change to a customer's KYC level, including manual overrides.
+  materialisation_reason: View. Append-only; duplicates across deliveries collapse on the key.
+stg_oltp__corporates:
+  tier: 3
+  owner: compliance-data
+  description: Business details for corporate customers. Company name and registration number are left out.
+  materialisation_reason: View.
+stg_oltp__referrals:
+  tier: 3
+  owner: growth-data
+  description: Who referred whom, pseudonymised on both sides.
+  materialisation_reason: View.
+stg_oltp__review_flags:
+  tier: 3
+  owner: compliance-data
+  description: Why each movement was held for review.
+  materialisation_reason: View.
+stg_oltp__review_audits:
+  tier: 3
+  owner: compliance-data
+  description: Every status change on a review, with who made it.
+  materialisation_reason: View.
+stg_oltp__onramp_partner_deposits:
+  tier: 3
+  owner: data-platform
+  description: Card purchases of crypto through the on-ramp partner, credited to the sub-account when one is named.
+  materialisation_reason: View.
+# Full extracts and full snapshots.
+stg_oltp__balance_snapshots:
+  tier: 3
+  owner: finance-data
+  description: Every nightly delivery of the balances table with a row hash, so changes can be found even when updated_at was not bumped.
+  materialisation_reason: View. History of deliveries is kept in raw; this only types it.
+stg_oltp__currencies:
+  tier: 3
+  owner: data-platform
+  description: Currencies from the latest nightly snapshot.
+  materialisation_reason: View over the latest full snapshot.
+stg_oltp__currency_pairs:
+  tier: 3
+  owner: data-platform
+  description: Tradable pairs from the latest nightly snapshot.
+  materialisation_reason: View over the latest full snapshot.
+stg_oltp__lookups:
+  tier: 3
+  owner: data-platform
+  description: Every small id-to-name lookup table in one place, from the latest snapshot.
+  materialisation_reason: View. Joins to it are always left joins with an unknown_<id> fallback.
+stg_oltp__internal_accounts:
+  tier: 3
+  owner: data-platform
+  description: Accounts the business runs itself (market maker, staff). Excluded from customer metrics.
+  materialisation_reason: View over the latest full snapshot.
+stg_oltp__fee_tiers:
+  tier: 3
+  owner: data-platform
+  description: Every nightly snapshot of the fee tiers table.
+  materialisation_reason: View. History is derived downstream.
+stg_oltp__flyway_schema_history:
+  tier: 3
+  owner: data-platform
+  description: Migrations applied to the source database (latest snapshot).
+  materialisation_reason: View.
+stg_market__prices:
+  tier: 3
+  owner: data-platform
+  description: 5-minute crypto candles in USD. observed_at is the end of the candle.
+  materialisation_reason: View.
+stg_market__fx_rates:
+  tier: 3
+  owner: data-platform
+  description: Hourly FX rates (1 GBP = rate). No rows at weekends.
+  materialisation_reason: View.
+stg_events__product_events:
+  tier: 3
+  owner: product-data
+  description: Product events parsed from JSON, normalised and deduplicated on event_id.
+  materialisation_reason: View. The fact table downstream appends incrementally.
+stg_partner__settlements:
+  tier: 3
+  owner: finance-data
+  description: Payment partner settlements from the shared Parquet files.
+  materialisation_reason: View over typed Parquet.
+stg_saas__crm_contacts:
+  tier: 3
+  owner: growth-data
+  description: CRM contacts without personal data. Matched to customers on email_key.
+  materialisation_reason: View.
+
+# ==================================================================== restricted (tier 3)
+restricted_customer_pii:
+  tier: 3
+  owner: data-protection
+  description: The only model with direct personal data. Restricted schema; used for contact and erasure.
+  materialisation_reason: View, so no second copy of personal data is stored.
+erased_customers:
+  tier: 3
+  owner: data-protection
+  description: Customers who exercised their right to erasure. Downstream models exclude them.
+  materialisation_reason: View over ops.erasure_log, so a new erasure applies on the next build.
+customer_contacts_masked:
+  tier: 3
+  owner: data-protection
+  description: Customer contact details masked by the viewer's role.
+  materialisation_reason: View. Masking is applied at read time.
+
+# ===================================================================== intermediate
+int_currencies: {tier: 3, owner: data-platform, description: Currency ids to codes., materialisation_reason: Ephemeral.}
+int_accounts: {tier: 3, owner: data-platform, description: Every account with its owner, internal flag and the customer's fiat currency., materialisation_reason: View. Joined by most facts.}
+int_ledger_entries: {tier: 3, owner: finance-data, description: Ledger entries with names instead of ids; unknown transaction types labelled unknown_<id>., materialisation_reason: View. Read by facts and reconciliations.}
+int_ledger_movements: {tier: 3, owner: finance-data, description: One signed movement per live ledger row and currency., materialisation_reason: Ephemeral.}
+int_trade_legs: {tier: 3, owner: data-platform, description: Trades split into a maker leg and a taker leg, with busts found from ledger reversals., materialisation_reason: Ephemeral. Only used by fct_trade_legs and reconciliations.}
+int_orders: {tier: 3, owner: data-platform, description: Orders with lookup names and owner., materialisation_reason: Ephemeral.}
+int_money_movements: {tier: 3, owner: data-platform, description: Deposits and withdrawals across every rail in one shape with a normalised status., materialisation_reason: View. Read by both flow facts and the ledger reconciliation.}
+int_balance_changes: {tier: 3, owner: finance-data, description: Balance changes between deliveries found by row hash., materialisation_reason: View so the data health page and tests can read the flagged rows.}
+int_fee_tier_history: {tier: 3, owner: data-platform, description: Type 2 fee tier history derived from nightly snapshots., materialisation_reason: Ephemeral.}
+int_customer_kyc: {tier: 3, owner: compliance-data, description: Current KYC outcome per customer., materialisation_reason: Ephemeral.}
+
+# ======================================================================= marts: core
+dim_customers:
+  tier: 1
+  owner: data-platform
+  description: One row per customer (a primary account), pseudonymised, with KYC level, corporate and internal flags, sub-account count, referral and first activity dates.
+  materialisation_reason: Table, rebuilt each run. Small, joined by every metric, logic changes often.
+  columns:
+    customer_key: [unique, not_null]
+    kyc_identity_status:
+      - accepted_values: {values: [passed, failed, manual_review, pending]}
+    status:
+      - accepted_values: {values: [pending_kyc, active, rejected, suspended, closed]}
+    account_type:
+      - accepted_values: {values: [individual, corporate, internal]}
+dim_accounts:
+  tier: 2
+  owner: data-platform
+  description: Every account, including sub-accounts, with its owner.
+  materialisation_reason: Table. Small.
+  columns:
+    account_id: [unique, not_null]
+    customer_key:
+      - not_null
+      - relationships: {to: "ref('dim_customers')", field: customer_key}
+dim_currencies:
+  tier: 3
+  owner: data-platform
+  description: Fiat and crypto currencies.
+  materialisation_reason: Table. Seven rows.
+dim_fee_tiers:
+  tier: 3
+  owner: data-platform
+  description: Fee tiers with full Type 2 history.
+  materialisation_reason: Table, rebuilt from the snapshot history each run.
+
+# ==================================================================== marts: finance
+fct_trade_legs:
+  tier: 1
+  owner: finance-data
+  description: One row per side of each trade (maker and taker), valued in GBP at execution with the rate's freshness. Customer metrics use legs where is_internal is false.
+  materialisation_reason: Incremental merge on trade_leg_id. Large, and a trade can be busted weeks later, so append is wrong and full rebuilds are wasteful. source_lsn includes the reversal's sequence number so a bust is picked up.
+  deletes: Busted trades merge over the original legs with is_busted. The trade row itself never changes.
+  full_refresh: dbt build --full-refresh --select fct_trade_legs+
+  columns:
+    trade_leg_id: [unique, not_null]
+    customer_key:
+      - not_null
+      - relationships: {to: "ref('dim_customers')", field: customer_key}
+    side:
+      - accepted_values: {values: [buy, sell]}
+    liquidity:
+      - accepted_values: {values: [maker, taker]}
+    quote_amount_gbp: [not_null]
+    rate_freshness_bucket:
+      - accepted_values: {values: [present, hour, day, stale, no_rate]}
+fct_orders:
+  tier: 2
+  owner: finance-data
+  description: One row per order, current state, with lookup ids resolved to names.
+  materialisation_reason: Incremental merge on order_id. Orders change several times before they finish.
+  deletes: CDC deletes kept with is_deleted.
+  full_refresh: dbt build --full-refresh --select fct_orders
+  columns:
+    order_id: [unique, not_null]
+    status:
+      - accepted_values: {values: [placed, partially_filled, filled, cancelled]}
+fct_ledger_entries:
+  tier: 1
+  owner: finance-data
+  description: The ledger, one row per entry, with names and the nested JSON flattened.
+  materialisation_reason: Incremental merge on transaction_id. The largest table, and entries can be soft-deleted later.
+  deletes: Soft-deleted entries kept with is_deleted; they no longer count towards balances.
+  full_refresh: dbt build --full-refresh --select fct_ledger_entries
+  columns:
+    transaction_id: [unique, not_null]
+    unique_id: [unique, not_null]
+    account_id: [not_null]
+fct_deposits:
+  tier: 1
+  owner: finance-data
+  description: Every deposit across bank, crypto and card on-ramp rails, valued in GBP.
+  materialisation_reason: Table, rebuilt each run. Three rails with three extraction patterns would need three watermarks; the table is small enough that a rebuild is cheaper than the complexity.
+  deletes: Deposits deleted in the source are kept with status deleted and excluded from metrics.
+  columns:
+    deposit_id: [unique, not_null]
+    currency_code: [not_null]
+    amount: [not_null]
+    status:
+      - accepted_values: {values: [pending, confirmed, under_review, completed, failed, declined, deleted]}
+fct_withdrawals:
+  tier: 1
+  owner: finance-data
+  description: Every withdrawal across bank and crypto rails, valued in GBP.
+  materialisation_reason: Table, rebuilt each run, for the same reason as fct_deposits.
+  deletes: CDC deletes kept with status deleted.
+  columns:
+    withdrawal_id: [unique, not_null]
+    amount: [not_null]
+    status:
+      - accepted_values: {values: [pending, under_review, completed, failed, deleted]}
+fct_internal_transfers:
+  tier: 2
+  owner: finance-data
+  description: Transfers between accounts on the exchange. Transfers to the customer's own sub-account are flagged.
+  materialisation_reason: Table. Small.
+  columns:
+    transfer_id: [unique, not_null]
+    status:
+      - accepted_values: {values: [completed, under_review, partially_reversed, reversed]}
+fct_fees:
+  tier: 1
+  owner: finance-data
+  description: Fee revenue by source, valued in GBP. Maker rebates are negative. Fees on busted trades are excluded.
+  materialisation_reason: Table, rebuilt from the incremental trade legs and withdrawals each run.
+  columns:
+    fee_id: [unique, not_null]
+    amount: [not_null]
+    fee_type:
+      - accepted_values: {values: [trading_fee, maker_rebate, withdrawal_fee]}
+fct_balances:
+  tier: 1
+  owner: finance-data
+  description: Current balances per account and currency, valued in GBP at the extract cut-off.
+  materialisation_reason: Table, rebuilt each run. The source is a full extract and the table is small.
+  columns:
+    balance_snapshot_id: [unique, not_null]
+    total_balance: [not_null]
+fct_daily_trading:
+  tier: 2
+  owner: finance-data
+  description: Daily customer trading by pair.
+  materialisation_reason: Insert overwrite by date (delete+insert on trade_date). Only dates touched by changed trade legs are rebuilt, found from the change log, so a trade busted weeks later still corrects its day.
+  full_refresh: dbt build --full-refresh --select fct_daily_trading
+  tests:
+    - unique_combination: {columns: [trade_date, pair_symbol]}
+rpt_balance_reconciliation:
+  tier: 1
+  owner: finance-data
+  description: Every reported balance against the sum of its live ledger entries. Must reconcile exactly.
+  materialisation_reason: Table, so finance can query breaks without recomputing.
+rpt_ledger_to_source_reconciliation:
+  tier: 1
+  owner: finance-data
+  description: Every completed movement on a source rail against its ledger entries, and the reverse.
+  materialisation_reason: Table, so breaks can be investigated without recomputing.
+rpt_settlement_reconciliation:
+  tier: 2
+  owner: finance-data
+  description: Bank deposits matched to partner settlements. Breaks are business exceptions to chase.
+  materialisation_reason: Table, the work queue for finance operations.
+  columns:
+    reconciliation_status:
+      - accepted_values: {values: [matched, amount_mismatch, missing_settlement, orphan_settlement, awaiting_settlement]}
+rpt_source_reconciliation:
+  tier: 1
+  owner: data-platform
+  description: Row counts and amounts in staging (live over raw) against the incremental marts.
+  materialisation_reason: Table. One row per entity, recomputed each run.
+rpt_conversion_freshness:
+  tier: 3
+  owner: data-platform
+  description: How fresh the rates behind every GBP conversion were. Feeds the data health page.
+  materialisation_reason: Table, read by the dashboard.
+
+# ================================================================= marts: compliance
+fct_reviews:
+  tier: 1
+  owner: compliance-data
+  description: One row per compliance review, with what was held, why, the decision and how long it took.
+  materialisation_reason: Table. Small, and regulators ask for it as at today.
+  columns:
+    review_item_id: [unique, not_null]
+    review_status:
+      - accepted_values: {values: [pending, approved, declined]}
+
+# ==================================================================== marts: product
+fct_product_events:
+  tier: 2
+  owner: product-data
+  description: Product events, deduplicated.
+  materialisation_reason: Incremental append. Events never change; a 3-day lookback on received_at catches late arrivals, and event_ids already stored are skipped.
+  full_refresh: dbt build --full-refresh --select fct_product_events
+  columns:
+    event_id: [unique, not_null]
+
+# ========================================================================= ml
+ml_customer_daily_activity: {tier: 3, owner: data-science, description: Customer activity per day. Building block for features., materialisation_reason: Ephemeral.}
+ml_customer_features_daily:
+  tier: 1
+  owner: data-science
+  description: Point-in-time customer features, one row per customer per as_of_date. Used for training and scoring.
+  materialisation_reason: Table. Wide window calculations, read many times by training and scoring.
+  tests:
+    - unique_combination: {columns: [customer_key, as_of_date]}
+ml_churn_labels:
+  tier: 3
+  owner: data-science
+  description: Churn labels. Only produced when the full 14-day window is inside the data.
+  materialisation_reason: Table.
+ml_churn_training:
+  tier: 3
+  owner: data-science
+  description: Training set for the churn model, sampled weekly.
+  materialisation_reason: Table, read by the notebook.
+ml_customer_features_latest:
+  tier: 3
+  owner: data-science
+  description: Scoring view. The same feature definitions as training, as of the latest date.
+  materialisation_reason: View over the feature table, so scoring and training can never drift apart.
+
+# ===================================================================== semantic
+metricflow_time_spine:
+  tier: 3
+  owner: data-platform
+  description: Daily calendar for the semantic layer.
+  materialisation_reason: Table, required by MetricFlow.

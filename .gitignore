@@ -1,0 +1,27 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Generated data: reproducible from the generator, so never committed
+data/seeds/
+warehouse/*.duckdb
+warehouse/*.duckdb.wal
+warehouse/*.wal
+
+# dbt
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml
+
+# Secrets and local settings
+.env
+*.local.yml
+
+# OS and editors
+.DS_Store
+.vscode/
+.idea/

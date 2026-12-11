@@ -1,0 +1,214 @@
+# Schema contracts for the OLTP extract.
+#
+# Every file is checked against its contract before it is loaded:
+#   * a contracted column that is missing is a BREAKING change: the night is rejected,
+#     unless an approved rename below explains it
+#   * a column that is not in the contract is an ADDITIVE change: loaded and logged
+#   * a null in a `required` column (NOT NULL in the source database) means the file is
+#     corrupt, for example shifted columns: the night is rejected
+#
+# Renames are only added after the schema change alert (Phase 6) has been reviewed: the
+# human decision point between "the source changed" and "we accept it".
+# Required columns mirror the NOT NULL constraints in source_db/migrations.
+
+oltp:
+  trades:
+    pattern: cdc
+    primary_key: trade_id
+    columns: [trade_id, currency_pair, price, quantity, maker_order_id, taker_order_id, maker_account_id,
+      taker_account_id, taker_side, match_id, maker_fee, maker_fee_currency_id, maker_reward, maker_reward_currency_id,
+      taker_fee, taker_fee_currency_id, traded_at, inserted_at, _op, _lsn, _commit_ts]
+    required: [trade_id, currency_pair, price, quantity, maker_order_id, taker_order_id, maker_account_id,
+      taker_account_id, taker_side, match_id, maker_fee, maker_fee_currency_id, maker_reward, maker_reward_currency_id,
+      taker_fee, taker_fee_currency_id, traded_at, inserted_at, _op, _lsn, _commit_ts]
+  orders:
+    pattern: cdc
+    primary_key: order_id
+    columns: [order_id, account_id, currency_pair_id, order_side_id, order_type, quantity, price, filled_quantity,
+      order_status_type_id, created_at, updated_at, _op, _lsn, _commit_ts]
+    required: [order_id, account_id, currency_pair_id, order_side_id, order_type, quantity, filled_quantity,
+      order_status_type_id, created_at, updated_at, _op, _lsn, _commit_ts]
+  crypto_deposits:
+    pattern: cdc
+    primary_key: crypto_deposit_id
+    columns: [crypto_deposit_id, account_id, currency_id, transaction_hash, amount, source_created_at,
+      confirmations, fully_confirmed_by_wallet, fully_confirmed_by_wallet_at, balance_updated, balance_updated_at,
+      inserted_at, index_in_tx, network_type, under_review, placed_under_review_at, review_completed_at,
+      review_item_id, review_declined, deleted_at, _op, _lsn, _commit_ts]
+    required: [crypto_deposit_id, account_id, currency_id, transaction_hash, amount, confirmations, fully_confirmed_by_wallet,
+      balance_updated, inserted_at, under_review, review_declined, _op, _lsn, _commit_ts]
+  crypto_withdrawals:
+    pattern: cdc
+    primary_key: crypto_withdrawal_id
+    columns: [crypto_withdrawal_id, account_id, currency_id, send_address, amount, fee_amount, transaction_hash,
+      priority, balance_reserved, balance_reserved_at, send_requested, send_requested_at, sent, sent_at,
+      confirmations, failed, failed_at, failed_error_code, reserved_rolled_back, completed, completed_at,
+      under_review, placed_under_review_at, review_completed_at, review_item_id, travel_rule_check_required,
+      network_type, inserted_at, _op, _lsn, _commit_ts]
+    required: [crypto_withdrawal_id, account_id, currency_id, send_address, amount, fee_amount, balance_reserved,
+      send_requested, sent, confirmations, failed, reserved_rolled_back, completed, under_review, travel_rule_check_required,
+      inserted_at, _op, _lsn, _commit_ts]
+    approved_renames: {send_address: destination_address}
+  bank_deposits:
+    pattern: cdc
+    primary_key: bank_deposit_id
+    columns: [bank_deposit_id, account_id, currency_id, amount, method, external_reference, status, created_at,
+      updated_at, completed_at, _op, _lsn, _commit_ts]
+    required: [bank_deposit_id, account_id, amount, method, external_reference, status, created_at, updated_at,
+      _op, _lsn, _commit_ts]
+  bank_withdrawals:
+    pattern: cdc
+    primary_key: bank_withdrawal_id
+    columns: [bank_withdrawal_id, account_id, currency_id, amount, bank_account_masked, status, created_at,
+      updated_at, completed_at, _op, _lsn, _commit_ts]
+    required: [bank_withdrawal_id, account_id, currency_id, amount, bank_account_masked, status, created_at,
+      updated_at, _op, _lsn, _commit_ts]
+  internal_transfers:
+    pattern: cdc
+    primary_key: transfer_id
+    columns: [transfer_id, identifier, sender_account_id, recipient_account_id, amount, currency_id, initiated_at,
+      updated_at, anonymous, under_review, placed_under_review_at, review_completed_at, review_item_id,
+      total_reversed_amount, _op, _lsn, _commit_ts]
+    required: [transfer_id, identifier, sender_account_id, recipient_account_id, amount, currency_id,
+      initiated_at, updated_at, anonymous, under_review, total_reversed_amount, _op, _lsn, _commit_ts]
+  account_transactions:
+    pattern: cdc
+    primary_key: transaction_id
+    columns: [transaction_id, account_id, credit_currency_id, credit_value, debit_currency_id, debit_value,
+      fee_currency_id, fee_value, transaction_type_id, event_at, inserted_at, deleted_at, internal_reference,
+      parent_id, unique_id, additional_info, additional_info_raw, _op, _lsn, _commit_ts]
+    required: [transaction_id, account_id, transaction_type_id, event_at, inserted_at, unique_id, _op,
+      _lsn, _commit_ts]
+  accounts:
+    pattern: incremental_updated_at
+    primary_key: account_id
+    columns: [account_id, account_identifier, primary_account_id, account_type_id, label, kyc_level_id,
+      kyc_level_changed_at, activated, created_at, updated_at, account_settings, deleted_at]
+    required: [account_id, account_identifier, account_type_id, kyc_level_id, activated, created_at, updated_at]
+  account_profiles:
+    pattern: incremental_updated_at
+    primary_key: profile_id
+    columns: [profile_id, account_id, first_name, last_name, email, date_of_birth, address_line_1, city,
+      postcode, residential_country, identity_issuing_country, national_id, region, signup_channel, fee_tier_code,
+      status, preferredFiatCurrencyId, created_at, updated_at, deleted_at, phone]
+    required: [profile_id, account_id, first_name, last_name, email, date_of_birth, address_line_1, city,
+      postcode, national_id, region, signup_channel, fee_tier_code, status, created_at, updated_at]
+  kyc_checks:
+    pattern: incremental_updated_at
+    primary_key: check_id
+    columns: [check_id, account_id, provider, check_type, status, result_reason, risk_rating, reviewed_by,
+      created_at, updated_at]
+    required: [check_id, account_id, provider, check_type, status, created_at, updated_at]
+  review_items:
+    pattern: incremental_updated_at
+    primary_key: review_item_id
+    columns: [review_item_id, review_item_type_id, review_status_id, review_item_type_name, review_status_name,
+      inserted_at, updated_at]
+    required: [review_item_id, review_item_type_id, review_status_id, review_item_type_name, review_status_name,
+      inserted_at, updated_at]
+  corporates:
+    pattern: append_only
+    primary_key: corporate_id
+    columns: [corporate_id, account_id, company_name, company_type, purpose, nature_of_business, registration_number,
+      country_of_registration, source_of_wealth, source_of_funds, created_at]
+    required: [corporate_id, account_id, company_name, company_type, registration_number, country_of_registration,
+      created_at]
+  referrals:
+    pattern: append_only
+    primary_key: referral_id
+    columns: [referral_id, referrer_account_id, referred_account_id, created_at]
+    required: [referral_id, referrer_account_id, referred_account_id, created_at]
+  kyc_level_audits:
+    pattern: append_only
+    primary_key: audit_id
+    columns: [audit_id, account_id, kyc_level_id, override, override_by, override_comment, created_at]
+    required: [audit_id, account_id, kyc_level_id, override, created_at]
+  review_flags:
+    pattern: append_only
+    primary_key: review_flag_id
+    columns: [review_flag_id, review_item_id, flag, additional_info, inserted_at]
+    required: [review_flag_id, review_item_id, flag, inserted_at]
+  review_audits:
+    pattern: append_only
+    primary_key: review_audit_id
+    columns: [review_audit_id, review_item_id, updated_by, description, new_review_status_id, inserted_at]
+    required: [review_audit_id, review_item_id, new_review_status_id, inserted_at]
+  onramp_partner_deposits:
+    pattern: append_only
+    primary_key: onramp_deposit_id
+    columns: [onramp_deposit_id, partner_transaction_id, wallet_address, receive_currency_id, fee_currency_id,
+      receive_amount, fee_amount, target_account_id, sub_account_id, transaction_date, created_at]
+    required: [onramp_deposit_id, partner_transaction_id, wallet_address, receive_currency_id, fee_currency_id,
+      receive_amount, fee_amount, target_account_id, transaction_date, created_at]
+  accounts_keys:
+    pattern: primary_keys
+    columns: [account_id]
+    required: [account_id]
+  account_profiles_keys:
+    pattern: primary_keys
+    columns: [profile_id]
+    required: [profile_id]
+  kyc_checks_keys:
+    pattern: primary_keys
+    columns: [check_id]
+    required: [check_id]
+  balance_snapshots:
+    pattern: full_extract
+    primary_key: balance_snapshot_id
+    columns: &id001 [balance_snapshot_id, account_id, currency_id, currency, available_amount, reserved_amount,
+      withdraw_reserved_amount, lend_reserved_amount, borrow_collateral_reserved_amount, borrowed_amount,
+      inserted_at, updated_at]
+    required: *id001
+  currencies:
+    pattern: full_snapshot
+    primary_key: currency_id
+    columns: [currency_id, symbol, short_name, long_name, currency_type, decimal_places, supported_withdraw_decimal_places,
+      is_active, allow_borrow, inserted_at, updated_at]
+    required: [currency_id]
+  currency_pairs:
+    pattern: full_snapshot
+    primary_key: currency_pair_id
+    columns: [currency_pair_id, symbol, base_currency_id, quote_currency_id, active, min_base_amount,
+      tick_size, base_decimal_places, margin_trading_allowed, inserted_at, updated_at]
+    required: [currency_pair_id]
+  fee_tiers:
+    pattern: full_snapshot
+    primary_key: tier_code
+    columns: [tier_code, tier_name, min_30d_volume_gbp, maker_fee_bps, taker_fee_bps, maker_rebate_bps]
+    required: [tier_code]
+  order_sides:
+    pattern: full_snapshot
+    primary_key: id
+    columns: [id, name]
+    required: [id]
+  order_status_types:
+    pattern: full_snapshot
+    primary_key: id
+    columns: [id, name]
+    required: [id]
+  transaction_types:
+    pattern: full_snapshot
+    primary_key: id
+    columns: [id, name]
+    required: [id]
+  kyc_levels:
+    pattern: full_snapshot
+    primary_key: id
+    columns: [id, name]
+    required: [id]
+  review_statuses:
+    pattern: full_snapshot
+    primary_key: id
+    columns: [id, name]
+    required: [id]
+  internal_accounts:
+    pattern: full_snapshot
+    primary_key: account_id
+    columns: [account_id, internal_type, is_staff]
+    required: [account_id]
+  flyway_schema_history:
+    pattern: full_snapshot
+    primary_key: installed_rank
+    columns: [installed_rank, version, description, type, script, checksum, installed_by, installed_on,
+      execution_time, success]
+    required: [installed_rank]

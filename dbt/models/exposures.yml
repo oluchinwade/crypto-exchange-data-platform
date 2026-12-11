@@ -1,0 +1,55 @@
+version: 2
+
+# Everything that consumes the warehouse is declared here, so dbt lineage (and the schema
+# change alerts built on it) can say exactly which consumer a change would break.
+
+exposures:
+  - name: exchange_dashboard
+    label: Exchange dashboard (Streamlit)
+    type: dashboard
+    maturity: medium
+    url: http://localhost:8501
+    description: Overview metrics from the semantic layer, plus the data health and agent pages.
+    depends_on:
+      - ref('fct_trade_legs')
+      - ref('fct_deposits')
+      - ref('fct_withdrawals')
+      - ref('fct_fees')
+      - ref('dim_customers')
+      - ref('rpt_balance_reconciliation')
+      - ref('rpt_ledger_to_source_reconciliation')
+      - ref('fct_reviews')
+      - ref('rpt_settlement_reconciliation')
+      - ref('rpt_source_reconciliation')
+      - ref('rpt_conversion_freshness')
+    owner:
+      name: Data platform
+      email: data-platform@example.com
+
+  - name: churn_model_notebook
+    label: Churn model notebook
+    type: notebook
+    maturity: low
+    description: Trains a churn model on point-in-time features (notebooks/churn_model.ipynb).
+    depends_on:
+      - ref('ml_churn_training')
+      - ref('ml_customer_features_latest')
+      - ref('fct_trade_legs')
+    owner:
+      name: Data science
+      email: data-science@example.com
+
+  - name: analytics_agent
+    label: AI analytics agent
+    type: application
+    maturity: medium
+    description: Answers business questions through the semantic layer only (agent/).
+    depends_on:
+      - ref('fct_trade_legs')
+      - ref('fct_deposits')
+      - ref('fct_withdrawals')
+      - ref('fct_fees')
+      - ref('dim_customers')
+    owner:
+      name: Data platform
+      email: data-platform@example.com

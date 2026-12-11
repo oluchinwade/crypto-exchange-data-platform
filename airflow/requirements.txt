@@ -1,0 +1,2 @@
+# Airflow itself needs nothing extra: the platform runs in its own virtual environment
+# (see Dockerfile). Add Airflow providers here if a DAG needs one.

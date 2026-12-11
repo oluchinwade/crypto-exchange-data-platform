@@ -1,0 +1,9 @@
+rate_type,freshness_bucket,min_age_minutes,max_age_minutes,sort_order,description
+crypto_price,present,0,5,1,Price observed within 5 minutes of the transaction
+crypto_price,hour,5,60,2,Price observed within the hour before the transaction
+crypto_price,day,60,1440,3,Price observed within the day before the transaction
+crypto_price,stale,1440,,4,Price older than 24 hours: flag before reporting
+fx_rate,present,0,5,1,FX rate observed within 5 minutes of the transaction
+fx_rate,hour,5,60,2,FX rate observed within the hour before the transaction
+fx_rate,day,60,1440,3,FX rate observed within the day before the transaction
+fx_rate,stale,1440,,4,FX rate older than 24 hours (weekends and outages): flag before reporting

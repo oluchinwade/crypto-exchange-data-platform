@@ -1,0 +1,25 @@
+# Connection settings. No secrets live here: every value comes from an environment
+# variable with a safe default, so the same file works on a laptop, in CI and in prod.
+# Each target is a separate DuckDB file, so dev work can never touch prod data.
+# The Snowflake target is added in Phase 11.
+exchange_platform:
+  target: "{{ env_var('DBT_TARGET', 'dev') }}"
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', '../warehouse/exchange.duckdb') }}"
+      threads: 4
+      settings:
+        TimeZone: UTC
+    ci:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', '../warehouse/ci.duckdb') }}"
+      threads: 4
+      settings:
+        TimeZone: UTC
+    prod:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', '../warehouse/prod.duckdb') }}"
+      threads: 8
+      settings:
+        TimeZone: UTC
