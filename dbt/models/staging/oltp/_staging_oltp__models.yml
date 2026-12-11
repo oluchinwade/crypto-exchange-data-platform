@@ -2259,7 +2259,7 @@ models:
             sensitivity: low
   - name: stg_oltp__trades
     description: One row per match with both sides on it (maker and taker). Never updated in the source;
-      busts are ledger reversals.
+      corrections are ledger reversals.
     config:
       tags:
         - tier3

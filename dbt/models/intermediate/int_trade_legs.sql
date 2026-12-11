@@ -1,9 +1,9 @@
 -- Each trade row has both sides on it. This splits it into one leg per account: the
 -- maker leg and the taker leg, each with its own side, fee and rebate. Customer metrics
 -- use customer legs only; the market maker's legs are internal.
--- A trade is busted when the ledger holds a reversal pointing at it. The trade row never
+-- A trade is reversed when the ledger holds a reversal pointing at it. The trade row never
 -- changes, so the reversal's log sequence number also counts towards source_lsn: that is
--- what makes the incremental fact pick the bust up.
+-- what makes the incremental fact pick the reversal up.
 with trades as (
     select * from {{ ref('stg_oltp__trades') }}
 ),

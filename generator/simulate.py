@@ -899,17 +899,18 @@ class World:
                               "Pending deposit created in error, deleted by operations. "
                               "Arrives as _op = delete.", dep)
 
-        # Bad-price trades are busted. The trade row never changes: the correction is a
-        # reversal row in the ledger for each side, pointing at the original with parent_id.
+        # Trades found to be erroneous after an operations investigation are reversed. The
+        # trade row never changes: the correction is a reversal row in the ledger for each
+        # side, pointing at the original with parent_id.
         quiet = {p for p, end in self.last_action_end.items() if end < c.CUTOFF_1}
         candidates = [tr for tr in self.entities["trades"]
                       if datetime(2026, 11, 5, tzinfo=c.UTC) <= tr.created_at
                       < datetime(2026, 11, 25, tzinfo=c.UTC)
                       and tr.row["_sides"][0] in quiet]
         rng.shuffle(candidates)
-        busted = 0
+        n_reversed = 0
         for tr in candidates:
-            if busted >= max(3, n // 1000):
+            if n_reversed >= max(3, n // 1000):
                 break
             primary, side, base, quote, qty, notional, fee, rebate = tr.row["_sides"]
             bal = self.bal[primary]
@@ -933,10 +934,11 @@ class World:
             if rebate:
                 self.ledger(ts, primary, "trade_reversal", debit=(quote, rebate), ref=ref,
                             parent=self.trade_ledger[tr][2])
-            busted += 1
+            n_reversed += 1
             self.problems.add("trade_busted_in_ledger", "oltp/trades", "batch_002",
-                              "Trade busted weeks after execution. The trade row is "
-                              "unchanged; reversal rows in the ledger carry the correction.",
+                              "Trade reversed weeks after execution, after an operations "
+                              "investigation. The trade row is unchanged; reversal rows in "
+                              "the ledger carry the correction.",
                               tr)
 
         # Fraud: some transfers between different customers are reversed weeks later.

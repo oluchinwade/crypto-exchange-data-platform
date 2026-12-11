@@ -1,6 +1,6 @@
 {{ config(severity='error', store_failures=true, tags=['tier1', 'reconciliation']) }}
 -- Tier 1. The insert-overwrite daily table must equal a full recompute from the customer
--- trade legs. Catches a day that was not rebuilt after a late change (such as a bust).
+-- trade legs. Catches a day that was not rebuilt after a late change (such as a trade reversal).
 with recomputed as (
     select
         trade_date,

@@ -12,6 +12,6 @@ CDC tables carry the Postgres log sequence number (`_lsn`). Staging keeps the la
 
 ## Consequences
 
-- No lookback window to tune, and nothing missed by clock skew. A trade busted three weeks after it executed corrects its day.
+- No lookback window to tune, and nothing missed by clock skew. A trade reversed three weeks after it executed corrects its day.
 - A Tier 1 test recomputes the daily table in full to prove the selective rebuild is right.
 - Tables without CDC need other methods (primary-key extracts, row hashes), documented per pattern.

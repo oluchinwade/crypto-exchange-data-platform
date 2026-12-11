@@ -18,9 +18,9 @@ How each model is stored is a cost and correctness decision. Every model records
 
 Every CDC change carries the Postgres log sequence number (`_lsn`), which is the true order of changes. Each fact table stores the highest `source_lsn` behind each row; the next run takes only rows with a higher one and merges them on the primary key. This is safer than filtering on `updated_at` (which can skew backwards) and cheaper than a lookback window.
 
-A busted trade is the hard case. The trade row never changes in the source; the correction is a reversal in the ledger that points at it. So `source_lsn` on a trade leg is the higher of the trade's own `_lsn` and its reversal's. When a reversal arrives, both legs of the old trade come back into the next run and `is_busted` is merged over them.
+A reversed trade is the hard case. The trade row never changes in the source; the correction is a reversal in the ledger that points at it. So `source_lsn` on a trade leg is the higher of the trade's own `_lsn` and its reversal's. When a reversal arrives, both legs of the old trade come back into the next run and `is_busted` is merged over them.
 
-`fct_daily_trading` rebuilds only the dates touched by trade legs that changed since the last run, found from the same log. A fixed lookback (say three days) would miss the trades busted on 30 November, which were executed up to three weeks earlier. A Tier 1 test recomputes the table from `fct_trade_legs` and fails if any date disagrees.
+`fct_daily_trading` rebuilds only the dates touched by trade legs that changed since the last run, found from the same log. A fixed lookback (say three days) would miss the trades reversed on 30 November, which were executed up to three weeks earlier. A Tier 1 test recomputes the table from `fct_trade_legs` and fails if any date disagrees.
 
 The flow facts (`fct_deposits`, `fct_withdrawals`) are tables, not incremental, on purpose. They union three rails with three extraction patterns (two CDC, one append-only), so an incremental version would need a watermark per rail. At this size a rebuild costs less than that complexity; the decision is recorded in each model so it can be revisited when volume grows.
 

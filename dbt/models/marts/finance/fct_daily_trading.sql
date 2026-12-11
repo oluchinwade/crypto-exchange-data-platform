@@ -7,7 +7,7 @@
 }}
 -- Daily customer trading by pair. Insert-overwrite by date: each run rebuilds only the
 -- dates touched by trade legs that changed since the last run (found from the change log),
--- so a trade busted weeks later still corrects its day.
+-- so a trade reversed weeks later still corrects its day.
 -- Full refresh: dbt build --full-refresh --select fct_daily_trading
 
 with changed_dates as (

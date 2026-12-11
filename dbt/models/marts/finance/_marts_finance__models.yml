@@ -117,7 +117,7 @@ models:
       meta:
         owner: finance-data
         materialisation_reason: Insert overwrite by date (delete+insert on trade_date). Only dates touched
-          by changed trade legs are rebuilt, found from the change log, so a trade busted weeks later
+          by changed trade legs are rebuilt, found from the change log, so a trade reversed weeks later
           still corrects its day.
         full_refresh: dbt build --full-refresh --select fct_daily_trading
         tier: 2
@@ -377,7 +377,7 @@ models:
             pii: none
             sensitivity: low
   - name: fct_fees
-    description: Fee revenue by source, valued in GBP. Maker rebates are negative. Fees on busted trades
+    description: Fee revenue by source, valued in GBP. Maker rebates are negative. Fees on reversed trades
       are excluded.
     config:
       tags:
@@ -934,10 +934,10 @@ models:
         - tier1
       meta:
         owner: finance-data
-        materialisation_reason: Incremental merge on trade_leg_id. Large, and a trade can be busted weeks
+        materialisation_reason: Incremental merge on trade_leg_id. Large, and a trade can be reversed weeks
           later, so append is wrong and full rebuilds are wasteful. source_lsn includes the reversal's
-          sequence number so a bust is picked up.
-        deletes: Busted trades merge over the original legs with is_busted. The trade row itself never
+          sequence number so a reversal is picked up.
+        deletes: Reversed trades merge over the original legs with is_busted. The trade row itself never
           changes.
         full_refresh: dbt build --full-refresh --select fct_trade_legs+
         tier: 1
@@ -1126,7 +1126,7 @@ models:
             pii: none
             sensitivity: low
       - name: busted_at
-        description: When the trade was busted (from the ledger reversal).
+        description: When the trade was reversed (from the ledger reversal).
         config:
           meta:
             pii: none

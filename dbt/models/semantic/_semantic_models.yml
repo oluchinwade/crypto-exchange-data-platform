@@ -18,7 +18,7 @@ semantic_models:
     description: >
       Customer trade legs, valued in GBP at execution. Every trade has a maker leg and a taker
       leg; one of them is the market maker (an internal account), so customer legs count each
-      trade once. Internal legs and busted trades are excluded from every measure.
+      trade once. Internal legs and reversed trades are excluded from every measure.
     model: ref('fct_trade_legs')
     defaults:
       agg_time_dimension: trade_date
@@ -36,14 +36,14 @@ semantic_models:
       - {name: rate_freshness_bucket, type: categorical}
     measures:
       - name: trading_volume_gbp
-        description: GBP value of customer trades. Busted trades and internal accounts are excluded.
+        description: GBP value of customer trades. Reversed trades and internal accounts are excluded.
         agg: sum
         expr: "case when not is_internal and not is_busted then quote_amount_gbp else 0 end"
       - name: settled_trades
         agg: sum
         expr: "case when not is_internal and not is_busted then 1 else 0 end"
       - name: active_traders
-        description: Distinct customers with at least one trade that was not busted.
+        description: Distinct customers with at least one trade that was not reversed.
         agg: count_distinct
         expr: "case when not is_internal and not is_busted then customer_key end"
 
@@ -88,7 +88,7 @@ semantic_models:
   - name: fees
     description: >
       Trading and withdrawal fees in GBP, net of maker rebates paid to VIP customers. Fees on
-      busted trades are refunded, so they are excluded upstream.
+      reversed trades are refunded, so they are excluded upstream.
     model: ref('fct_fees')
     defaults:
       agg_time_dimension: fee_date
@@ -152,12 +152,12 @@ semantic_models:
 metrics:
   - name: trading_volume_gbp
     label: Trading volume (GBP)
-    description: GBP value of customer trades that were not busted.
+    description: GBP value of customer trades that were not reversed.
     type: simple
     type_params: {measure: trading_volume_gbp}
   - name: trades
     label: Trades
-    description: Number of customer trades that were not busted.
+    description: Number of customer trades that were not reversed.
     type: simple
     type_params: {measure: settled_trades}
   - name: active_traders

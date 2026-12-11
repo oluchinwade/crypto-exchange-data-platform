@@ -19,7 +19,7 @@ sources:
     tables:
       - name: trades
         identifier: oltp__trades
-        description: "One row per match with both sides (maker and taker). Never updated: busts are ledger reversals."
+        description: "One row per match with both sides (maker and taker). Never updated: corrections are ledger reversals."
         meta: {extraction_pattern: cdc}
       - name: orders
         identifier: oltp__orders

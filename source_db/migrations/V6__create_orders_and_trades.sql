@@ -11,7 +11,7 @@ CREATE TABLE orders (
     created_at            TIMESTAMPTZ NOT NULL,
     updated_at            TIMESTAMPTZ NOT NULL
 );
--- One row per match, with both sides on it. Never updated: busts live in the ledger.
+-- One row per match, with both sides on it. Never updated: corrections live in the ledger.
 CREATE TABLE trades (
     trade_id                  BIGSERIAL PRIMARY KEY,
     currency_pair             TEXT NOT NULL,         -- symbol, not id

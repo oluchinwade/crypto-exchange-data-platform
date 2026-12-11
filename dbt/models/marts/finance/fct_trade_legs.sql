@@ -8,7 +8,7 @@
 }}
 -- One row per side of each trade (maker leg and taker leg), valued in GBP at execution.
 -- Customer metrics use legs where is_internal is false: the other side is the market maker.
--- Incremental on the log sequence number: a bust arrives as a ledger reversal weeks later,
+-- Incremental on the log sequence number: a reversal arrives in the ledger weeks later,
 -- which raises source_lsn and merges is_busted over the original row.
 -- Full refresh: dbt build --full-refresh --select fct_trade_legs+
 

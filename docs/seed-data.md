@@ -96,7 +96,7 @@ Every problem below is in the manifest with the exact rows affected, so tests ca
 | CDC replay duplicates | trades, batch 2 | The connector restarted and re-sent 25 events. Deduplicate on `_lsn`. |
 | Clock skew | orders, bank deposits, bank withdrawals | `updated_at` goes backwards on some changes. Order by `_lsn`, never `updated_at`. |
 | Duplicate rows in an extract | account_profiles, batch 1 | Exact duplicate rows. Deduplicate on the primary key. |
-| Trades busted in the ledger | trades, batch 2 | The trade row never changes; reversal rows in the ledger point at it, weeks later. Find the bust from the ledger and correct the past. |
+| Trades reversed in the ledger | trades, batch 2 | An operations investigation finds erroneous trades weeks after they executed. The trade row never changes; reversal rows in the ledger point at it. Find the reversal in the ledger and correct the past. |
 | Late updates | account_profiles, kyc_checks, internal_transfers, batch 2 | A retired fee tier, a compliance re-rating, transfers reversed weeks later. Merge on key, do not append. |
 | Unknown lookup id | ledger, batch 2 | A new transaction type (referral bonus) arrives before its lookup row. Keep the rows, label them, warn. |
 | Ledger soft deletes | ledger, batch 2 | Duplicate bonus rows soft-deleted by a later update. Keep them for audit; exclude them from balances. |

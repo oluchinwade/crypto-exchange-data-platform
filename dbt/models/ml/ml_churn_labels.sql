@@ -1,5 +1,5 @@
 -- Churn label: a customer who traded in the 30 days before as_of_date and makes no
--- trade (not busted) in the 14 days from as_of_date. Labels are only produced when the full
+-- trade (not reversed) in the 14 days from as_of_date. Labels are only produced when the full
 -- 14-day window is inside the data, so no label is guessed from a window that is cut off.
 {% set label_days = 14 %}
 

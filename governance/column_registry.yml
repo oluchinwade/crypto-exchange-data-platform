@@ -270,7 +270,7 @@ taker_fee_currency_id: {pii: none, sensitivity: low, description: Currency of th
 rebate_amount: {pii: none, sensitivity: medium, description: Maker rebate on this leg, in the quote currency.}
 rebate_amount_gbp: {pii: none, sensitivity: medium, description: Maker rebate in GBP.}
 traded_at: {pii: none, sensitivity: low, description: When the trade matched (UTC).}
-busted_at: {pii: none, sensitivity: low, description: When the trade was busted (from the ledger reversal).}
+busted_at: {pii: none, sensitivity: low, description: When the trade was reversed (from the ledger reversal).}
 
 # ---------------------------------------------------------------- ledger
 transaction_id: {pii: none, sensitivity: low, description: Ledger entry id.}

@@ -5,7 +5,7 @@ The `ml` schema gives data scientists features they can trust without rebuilding
 | Model | Purpose |
 |---|---|
 | `ml_customer_features_daily` | One row per customer per `as_of_date` (226,483 rows): trades and volume over 7 and 30 days, deposits and withdrawals over 30 days, days since sign-up and since last trade, region, channel, age band |
-| `ml_churn_labels` | Churned if the customer traded in the 30 days before `as_of_date` and made no trade (busted trades excluded) in the next 14 days |
+| `ml_churn_labels` | Churned if the customer traded in the 30 days before `as_of_date` and made no trade (reversed trades excluded) in the next 14 days |
 | `ml_churn_training` | Features joined to labels, sampled weekly (11,018 rows, 30% churn) |
 | `ml_customer_features_latest` | The same features as of the latest date, for scoring |
 

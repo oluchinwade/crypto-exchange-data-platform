@@ -89,16 +89,16 @@ def test_duplicate_extract_rows_collapse(con, problems):
     assert dupes == 0
 
 
-def test_busts_arrive_through_the_ledger_and_reach_the_marts(con, problems):
-    busted = set(problems[("trade_busted_in_ledger", "oltp/trades")])
-    assert busted
+def test_reversals_arrive_through_the_ledger_and_reach_the_marts(con, problems):
+    reversed_ids = set(problems[("trade_busted_in_ledger", "oltp/trades")])
+    assert reversed_ids
     flagged = values(con, "select trade_id from marts.fct_trade_legs where is_busted")
-    assert busted == flagged
-    # Both legs of a busted trade are flagged, and the daily table dropped them.
+    assert reversed_ids == flagged
+    # Both legs of a reversed trade are flagged, and the daily table dropped them.
     assert con.execute("select count(*) from marts.fct_trade_legs where is_busted"
-                       ).fetchone()[0] == 2 * len(busted)
+                       ).fetchone()[0] == 2 * len(reversed_ids)
     assert con.execute("select coalesce(sum(busted_trades), 0) from marts.fct_daily_trading"
-                       ).fetchone()[0] == len(busted)
+                       ).fetchone()[0] == len(reversed_ids)
 
 
 def test_late_updates_reach_the_marts(con, problems):

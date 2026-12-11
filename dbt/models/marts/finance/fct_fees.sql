@@ -1,5 +1,5 @@
 -- Fee revenue by source: trading fees paid by customers, withdrawal fees, and maker rebates
--- paid back to VIP customers (negative revenue). Fees on busted trades are refunded in the
+-- paid back to VIP customers (negative revenue). Fees on reversed trades are refunded in the
 -- ledger, so they are excluded here.
 select
     trade_leg_id as fee_id,

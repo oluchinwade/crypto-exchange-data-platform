@@ -5,7 +5,7 @@ CREATE OR REPLACE SEMANTIC VIEW ANALYTICS.SEMANTIC.EXCHANGE_METRICS
   TABLES (
     trades AS ANALYTICS.MARTS.FCT_TRADE_LEGS
         PRIMARY KEY (trade_leg_id)
-        COMMENT = 'Customer trade legs, valued in GBP at execution. Every trade has a maker leg and a taker leg; one of them is the market maker (an internal account), so customer legs count each trade once. Internal legs and busted trades are excluded from every measure.',
+        COMMENT = 'Customer trade legs, valued in GBP at execution. Every trade has a maker leg and a taker leg; one of them is the market maker (an internal account), so customer legs count each trade once. Internal legs and reversed trades are excluded from every measure.',
     deposits AS ANALYTICS.MARTS.FCT_DEPOSITS
         PRIMARY KEY (deposit_id)
         COMMENT = 'Deposits, valued in GBP when they completed.',
@@ -14,7 +14,7 @@ CREATE OR REPLACE SEMANTIC VIEW ANALYTICS.SEMANTIC.EXCHANGE_METRICS
         COMMENT = 'Withdrawals, valued in GBP when they completed.',
     fees AS ANALYTICS.MARTS.FCT_FEES
         PRIMARY KEY (fee_id)
-        COMMENT = 'Trading and withdrawal fees in GBP, net of maker rebates paid to VIP customers. Fees on busted trades are refunded, so they are excluded upstream.',
+        COMMENT = 'Trading and withdrawal fees in GBP, net of maker rebates paid to VIP customers. Fees on reversed trades are refunded, so they are excluded upstream.',
     customers AS ANALYTICS.MARTS.DIM_CUSTOMERS
         PRIMARY KEY (customer_key)
         COMMENT = 'Customers (pseudonymised). Internal accounts (market maker, staff) are not counted.',
@@ -84,9 +84,9 @@ CREATE OR REPLACE SEMANTIC VIEW ANALYTICS.SEMANTIC.EXCHANGE_METRICS
     reviews.reviews_opened AS COUNT(reviews.review_item_id)
         COMMENT = 'Movements held for compliance review in the period.',
     trades.trades AS SUM(case when not trades.is_internal and not trades.is_busted then 1 else 0 end)
-        COMMENT = 'Number of customer trades that were not busted.',
+        COMMENT = 'Number of customer trades that were not reversed.',
     trades.trading_volume_gbp AS SUM(case when not trades.is_internal and not trades.is_busted then trades.quote_amount_gbp else 0 end)
-        COMMENT = 'GBP value of customer trades that were not busted.',
+        COMMENT = 'GBP value of customer trades that were not reversed.',
     withdrawals.withdrawals_gbp AS SUM(case when withdrawals.status = 'completed' and not withdrawals.is_internal then withdrawals.amount_gbp else 0 end)
         COMMENT = 'Completed withdrawals.'
   )

@@ -41,9 +41,10 @@ def main() -> None:
     s = one("select count(*) filter (where source_rows <> mart_rows or source_amount <> "
             "mart_amount) from marts.rpt_source_reconciliation")[0]
     print(f"  Source to mart reconciliation breaks: {s}")
-    busted = one("select count(distinct trade_id) from marts.fct_trade_legs where is_busted")[0]
-    print(f"  Trades busted on night 2 (ledger reversals) and merged over the original legs: "
-          f"{busted}")
+    reversed_trades = one("select count(distinct trade_id) from marts.fct_trade_legs "
+                          "where is_busted")[0]
+    print(f"  Trades reversed on night 2 (ledger corrections) and merged over the original legs: "
+          f"{reversed_trades}")
     stale = one("select count(*) filter (where rate_freshness_bucket = 'stale'), count(*) "
                 "from marts.fct_trade_legs where not is_internal")
     print(f"  Customer trade legs converted with a stale rate (weekends, outages): "

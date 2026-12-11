@@ -6,9 +6,9 @@ Metrics are defined once in `dbt/models/semantic/_semantic_models.yml` (dbt sema
 
 | Metric | Definition |
 |---|---|
-| `trading_volume_gbp` | GBP value of customer trade legs, busted trades excluded |
-| `trades` | Number of customer trades, busted trades excluded |
-| `active_traders` | Distinct customers with a trade that was not busted |
+| `trading_volume_gbp` | GBP value of customer trade legs, reversed trades excluded |
+| `trades` | Number of customer trades, reversed trades excluded |
+| `active_traders` | Distinct customers with a trade that was not reversed |
 | `average_trade_size_gbp` | Ratio: volume / trades |
 | `fee_revenue_gbp` | Trading and withdrawal fees, net of maker rebates paid to VIP customers |
 | `deposits_gbp`, `withdrawals_gbp` | Completed movements across every rail (bank, crypto, card on-ramp) |

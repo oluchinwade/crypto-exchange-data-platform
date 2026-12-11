@@ -14,7 +14,7 @@
 stg_oltp__trades:
   tier: 3
   owner: data-platform
-  description: One row per match with both sides on it (maker and taker). Never updated in the source; busts are ledger reversals.
+  description: One row per match with both sides on it (maker and taker). Never updated in the source; corrections are ledger reversals.
   materialisation_reason: View. The fact table downstream does the incremental work.
   deletes: CDC deletes flagged with is_deleted.
 stg_oltp__orders:
@@ -198,7 +198,7 @@ int_currencies: {tier: 3, owner: data-platform, description: Currency ids to cod
 int_accounts: {tier: 3, owner: data-platform, description: Every account with its owner, internal flag and the customer's fiat currency., materialisation_reason: View. Joined by most facts.}
 int_ledger_entries: {tier: 3, owner: finance-data, description: Ledger entries with names instead of ids; unknown transaction types labelled unknown_<id>., materialisation_reason: View. Read by facts and reconciliations.}
 int_ledger_movements: {tier: 3, owner: finance-data, description: One signed movement per live ledger row and currency., materialisation_reason: Ephemeral.}
-int_trade_legs: {tier: 3, owner: data-platform, description: Trades split into a maker leg and a taker leg, with busts found from ledger reversals., materialisation_reason: Ephemeral. Only used by fct_trade_legs and reconciliations.}
+int_trade_legs: {tier: 3, owner: data-platform, description: Trades split into a maker leg and a taker leg, with reversals found in the ledger., materialisation_reason: Ephemeral. Only used by fct_trade_legs and reconciliations.}
 int_orders: {tier: 3, owner: data-platform, description: Orders with lookup names and owner., materialisation_reason: Ephemeral.}
 int_money_movements: {tier: 3, owner: data-platform, description: Deposits and withdrawals across every rail in one shape with a normalised status., materialisation_reason: View. Read by both flow facts and the ledger reconciliation.}
 int_balance_changes: {tier: 3, owner: finance-data, description: Balance changes between deliveries found by row hash., materialisation_reason: View so the data health page and tests can read the flagged rows.}
@@ -245,8 +245,8 @@ fct_trade_legs:
   tier: 1
   owner: finance-data
   description: One row per side of each trade (maker and taker), valued in GBP at execution with the rate's freshness. Customer metrics use legs where is_internal is false.
-  materialisation_reason: Incremental merge on trade_leg_id. Large, and a trade can be busted weeks later, so append is wrong and full rebuilds are wasteful. source_lsn includes the reversal's sequence number so a bust is picked up.
-  deletes: Busted trades merge over the original legs with is_busted. The trade row itself never changes.
+  materialisation_reason: Incremental merge on trade_leg_id. Large, and a trade can be reversed weeks later, so append is wrong and full rebuilds are wasteful. source_lsn includes the reversal's sequence number so a reversal is picked up.
+  deletes: Reversed trades merge over the original legs with is_busted. The trade row itself never changes.
   full_refresh: dbt build --full-refresh --select fct_trade_legs+
   columns:
     trade_leg_id: [unique, not_null]
@@ -317,7 +317,7 @@ fct_internal_transfers:
 fct_fees:
   tier: 1
   owner: finance-data
-  description: Fee revenue by source, valued in GBP. Maker rebates are negative. Fees on busted trades are excluded.
+  description: Fee revenue by source, valued in GBP. Maker rebates are negative. Fees on reversed trades are excluded.
   materialisation_reason: Table, rebuilt from the incremental trade legs and withdrawals each run.
   columns:
     fee_id: [unique, not_null]
@@ -336,7 +336,7 @@ fct_daily_trading:
   tier: 2
   owner: finance-data
   description: Daily customer trading by pair.
-  materialisation_reason: Insert overwrite by date (delete+insert on trade_date). Only dates touched by changed trade legs are rebuilt, found from the change log, so a trade busted weeks later still corrects its day.
+  materialisation_reason: Insert overwrite by date (delete+insert on trade_date). Only dates touched by changed trade legs are rebuilt, found from the change log, so a trade reversed weeks later still corrects its day.
   full_refresh: dbt build --full-refresh --select fct_daily_trading
   tests:
     - unique_combination: {columns: [trade_date, pair_symbol]}

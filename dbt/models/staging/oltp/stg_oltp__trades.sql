@@ -1,5 +1,5 @@
 -- One row per match, with both sides on it. Trades are never updated in the source; a
--- bust is a reversal in the ledger (see int_trade_legs).
+-- correction is a reversal in the ledger (see int_trade_legs).
 with latest as (
     {{ cdc_latest(source('oltp', 'trades'), 'trade_id') }}
 )
