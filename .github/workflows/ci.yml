@@ -74,6 +74,10 @@ jobs:
           uv run python -m semantic.snowflake_views --check
 
       - name: Lint SQL
+        # The dbt templater resolves a relative profile path from the repo root, not dbt/,
+        # so give it the absolute path to the warehouse the demo build made (as make does).
+        env:
+          DUCKDB_PATH: ${{ github.workspace }}/warehouse/ci.duckdb
         run: uv run sqlfluff lint dbt/models dbt/tests dbt/macros
 
       - name: Keep the manifest as the production state for slim CI

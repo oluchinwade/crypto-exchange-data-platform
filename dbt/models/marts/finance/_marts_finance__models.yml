@@ -934,8 +934,8 @@ models:
         - tier1
       meta:
         owner: finance-data
-        materialisation_reason: Incremental merge on trade_leg_id. Large, and a trade can be reversed weeks
-          later, so append is wrong and full rebuilds are wasteful. source_lsn includes the reversal's
+        materialisation_reason: Incremental merge on trade_leg_id. Large, and a trade can be reversed
+          weeks later, so append is wrong and full rebuilds are wasteful. source_lsn includes the reversal's
           sequence number so a reversal is picked up.
         deletes: Reversed trades merge over the original legs with is_busted. The trade row itself never
           changes.

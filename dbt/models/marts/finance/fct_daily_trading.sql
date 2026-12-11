@@ -13,7 +13,7 @@
 with changed_dates as (
     select distinct trade_date from {{ ref('fct_trade_legs') }}
     {% if is_incremental() %}
-    where source_lsn > (select coalesce(max(max_source_lsn), 0) from {{ this }})
+        where source_lsn > (select coalesce(max(max_source_lsn), 0) from {{ this }})
     {% endif %}
 ),
 
